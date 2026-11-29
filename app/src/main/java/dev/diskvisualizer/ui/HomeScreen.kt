@@ -140,7 +140,7 @@ fun HomeScreen(
             onDismiss = { picking = false },
             onPick = { dir ->
                 picking = false
-                Volumes.statVolume(dir.name.ifEmpty { dir.path }, dir, removable = false)?.let(onScan)
+                Volumes.statVolume(dir.name.ifEmpty { dir.path }, dir, removable = false, isWholeVolume = false)?.let(onScan)
             },
         )
     }

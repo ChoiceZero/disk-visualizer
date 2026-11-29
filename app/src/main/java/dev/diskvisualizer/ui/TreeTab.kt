@@ -120,7 +120,7 @@ private fun TreeHeader(session: ScanSession, sort: TreeSort, onSort: (TreeSort) 
     val root = session.root
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         val hidden = v.usedBytes - root.allocated
-        val wholeVolume = v.totalBytes > 0 && root.parent == null
+        val wholeVolume = v.isWholeVolume && v.totalBytes > 0
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "${formatSize(root.size)} in ${formatFiles(root.fileCount)}, ${formatFolders(root.folderCount)}",

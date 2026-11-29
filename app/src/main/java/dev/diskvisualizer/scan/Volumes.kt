@@ -14,6 +14,8 @@ data class Volume(
     val totalBytes: Long,
     val freeBytes: Long,
     val removable: Boolean,
+    /** False for a single folder: the space numbers then describe the volume it lives on. */
+    val isWholeVolume: Boolean = true,
 ) {
     val usedBytes get() = totalBytes - freeBytes
 }
@@ -37,9 +39,9 @@ object Volumes {
     }
 
     /** Builds a [Volume] for any folder, using the numbers of the file system it lives on. */
-    fun statVolume(label: String, dir: File, removable: Boolean): Volume? = try {
+    fun statVolume(label: String, dir: File, removable: Boolean, isWholeVolume: Boolean = true): Volume? = try {
         val fs = StatFs(dir.path)
-        Volume(label, dir.path, fs.totalBytes, fs.availableBytes, removable)
+        Volume(label, dir.path, fs.totalBytes, fs.availableBytes, removable, isWholeVolume)
     } catch (_: IllegalArgumentException) {
         null
     }

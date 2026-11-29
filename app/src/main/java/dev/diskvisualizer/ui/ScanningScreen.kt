@@ -63,7 +63,7 @@ fun ScanningScreen(scan: ActiveScan, onCancel: () -> Unit) {
                     CircularProgressIndicator(Modifier.size(56.dp))
                     Text("Scanning ${scan.volume.label}", style = MaterialTheme.typography.titleLarge)
                     val used = scan.volume.usedBytes
-                    if (used > 0) {
+                    if (scan.volume.isWholeVolume && used > 0) {
                         // An estimate: protected system folders are counted as used but can't be read.
                         LinearProgressIndicator(
                             progress = { (bytes.toFloat() / used).coerceIn(0f, 1f) },
