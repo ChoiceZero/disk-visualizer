@@ -5,6 +5,10 @@
 A disk space analyzer for Android, in the spirit of [WizTree](https://diskanalyzer.com/), built with
 Jetpack Compose and Material 3 (with dynamic color on Android 12+).
 
+<img src="assets/screenshots/treemap.png" width="260" alt="Treemap and folder tree"> <img src="assets/screenshots/types-dark.png" width="260" alt="File types in dark theme">
+
+<img src="assets/screenshots/landscape.png" width="530" alt="Landscape layout">
+
 | Feature | |
 |---|---|
 | **Treemap** | Every file is a square whose area matches its size, colored by file type and shaded with cushions so nested folders stand out. Tap a tile to identify it, double-tap to zoom into its folder, long-press for actions. Breadcrumbs and Back zoom out |
