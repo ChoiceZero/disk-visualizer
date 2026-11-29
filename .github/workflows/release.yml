@@ -1,0 +1,20 @@
+# Manually publishes a stable release (x.x.y). Notes list the PRs merged since the last stable release.
+name: Release
+
+on:
+  workflow_dispatch:
+
+# Shared with prerelease.yml so two runs never pick the same version.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    uses: ./.github/workflows/publish.yml
+    with:
+      channel: release
+    permissions:
+      contents: write
+      pull-requests: read
+    secrets: inherit

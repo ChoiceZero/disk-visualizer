@@ -1,0 +1,49 @@
+package dev.diskvisualizer.ui
+
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.webkit.MimeTypeMap
+import android.widget.Toast
+import androidx.core.content.FileProvider
+import dev.diskvisualizer.model.Node
+import java.io.File
+
+private fun uriFor(context: Context, node: Node) =
+    FileProvider.getUriForFile(context, "${context.packageName}.files", File(node.path))
+
+private fun mimeOf(node: Node) =
+    MimeTypeMap.getSingleton().getMimeTypeFromExtension(node.extension) ?: "application/octet-stream"
+
+fun openFile(context: Context, node: Node) {
+    val intent = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(uriFor(context, node), mimeOf(node))
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    launch(context, Intent.createChooser(intent, "Open ${node.name}"))
+}
+
+fun shareFile(context: Context, node: Node) {
+    val intent = Intent(Intent.ACTION_SEND)
+        .setType(mimeOf(node))
+        .putExtra(Intent.EXTRA_STREAM, uriFor(context, node))
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    launch(context, Intent.createChooser(intent, "Share ${node.name}"))
+}
+
+fun copyPath(context: Context, node: Node) {
+    val cm = context.getSystemService(ClipboardManager::class.java)
+    cm.setPrimaryClip(ClipData.newPlainText("Path", node.path))
+    Toast.makeText(context, "Path copied", Toast.LENGTH_SHORT).show()
+}
+
+private fun launch(context: Context, intent: Intent) {
+    try {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "No app can open this file", Toast.LENGTH_SHORT).show()
+    } catch (_: IllegalArgumentException) {
+        Toast.makeText(context, "This file can't be shared", Toast.LENGTH_SHORT).show()
+    }
+}

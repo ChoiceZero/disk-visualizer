@@ -1,0 +1,267 @@
+package dev.diskvisualizer.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.SdCard
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.diskvisualizer.model.formatSize
+import dev.diskvisualizer.scan.Volume
+import dev.diskvisualizer.scan.Volumes
+import java.io.File
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(
+    volumes: List<Volume>,
+    hasPermission: Boolean,
+    hasResults: Boolean,
+    onRequestPermission: () -> Unit,
+    onScan: (Volume) -> Unit,
+    onOpenResults: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var picking by rememberSaveable { mutableStateOf(false) }
+    Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        topBar = {
+            LargeTopAppBar(
+                title = { Text("Disk Visualizer") },
+                actions = {
+                    IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, "Settings") }
+                },
+                scrollBehavior = scroll,
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = padding.calculateTopPadding() + 8.dp,
+                bottom = padding.calculateBottomPadding() + 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (!hasPermission) {
+                item { PermissionCard(onRequestPermission) }
+            }
+            if (hasResults) {
+                item {
+                    FilledTonalButton(onClick = onOpenResults, Modifier.fillMaxWidth()) {
+                        Text("Back to scan results")
+                        Spacer(Modifier.width(8.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp))
+                    }
+                }
+            }
+            item {
+                Text(
+                    "Storage",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 8.dp, start = 4.dp),
+                )
+            }
+            items(volumes, key = { it.path }) { v ->
+                VolumeCard(v, enabled = hasPermission, onScan = { onScan(v) })
+            }
+            item {
+                OutlinedCard(
+                    onClick = { picking = true },
+                    enabled = hasPermission,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    ListItem(
+                        headlineContent = { Text("Scan a folder") },
+                        supportingContent = { Text("Measure a single folder instead of a whole volume") },
+                        leadingContent = { Icon(Icons.Filled.FolderOpen, null) },
+                    )
+                }
+            }
+        }
+    }
+    if (picking) {
+        val start = volumes.firstOrNull()?.path ?: "/storage/emulated/0"
+        FolderPickerDialog(
+            start = start,
+            onDismiss = { picking = false },
+            onPick = { dir ->
+                picking = false
+                Volumes.statVolume(dir.name.ifEmpty { dir.path }, dir, removable = false)?.let(onScan)
+            },
+        )
+    }
+}
+
+@Composable
+private fun PermissionCard(onRequest: () -> Unit) {
+    ElevatedCard(
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "Storage access needed",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+            Text(
+                "To measure every folder, Disk Visualizer needs permission to read all files. " +
+                    "Nothing leaves your device.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            Button(onClick = onRequest, Modifier.testTag("grant")) { Text("Allow access") }
+        }
+    }
+}
+
+@Composable
+private fun VolumeCard(v: Volume, enabled: Boolean, onScan: () -> Unit) {
+    Card(onClick = onScan, enabled = enabled, modifier = Modifier.fillMaxWidth().testTag("volume")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    if (v.removable) Icons.Filled.SdCard else Icons.Filled.PhoneAndroid,
+                    null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(v.label, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        v.path,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Button(onClick = onScan, enabled = enabled) { Text("Scan") }
+            }
+            val used = if (v.totalBytes > 0) v.usedBytes.toFloat() / v.totalBytes else 0f
+            LinearProgressIndicator(
+                progress = { used },
+                modifier = Modifier.fillMaxWidth().height(8.dp),
+                drawStopIndicator = {},
+            )
+            Text(
+                "${formatSize(v.usedBytes)} used of ${formatSize(v.totalBytes)} · ${formatSize(v.freeBytes)} free",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FolderPickerDialog(start: String, onDismiss: () -> Unit, onPick: (File) -> Unit) {
+    var dir by remember { mutableStateOf(File(start)) }
+    val subdirs = remember(dir) {
+        dir.listFiles()?.filter { it.isDirectory }?.sortedBy { it.name.lowercase() }.orEmpty()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Choose a folder") },
+        text = {
+            Column {
+                Text(
+                    dir.path,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.StartEllipsis,
+                )
+                Spacer(Modifier.height(8.dp))
+                HorizontalDivider()
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    val parent = dir.parentFile
+                    if (parent != null && dir.path != start) {
+                        item {
+                            ListItem(
+                                headlineContent = { Text("..") },
+                                leadingContent = { Icon(Icons.Filled.ArrowUpward, null) },
+                                modifier = Modifier.clickable { dir = parent },
+                            )
+                        }
+                    }
+                    items(subdirs, key = { it.path }) { d ->
+                        ListItem(
+                            headlineContent = { Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            leadingContent = { Icon(Icons.Filled.Folder, null, tint = MaterialTheme.colorScheme.primary) },
+                            modifier = Modifier.clickable { dir = d },
+                        )
+                    }
+                    if (subdirs.isEmpty()) {
+                        item {
+                            Text(
+                                "No subfolders",
+                                Modifier.padding(16.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onPick(dir) }) { Text("Scan this folder") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
