@@ -46,7 +46,7 @@ release:
 | **Pre-release** | `x.x.x.y`, numbered builds of the next stable version (`0.0.2.1`, `0.0.2.2`, …) | the last pre-release |
 
 Version logic lives in `.github/scripts/next-version.sh` (tested by `test-next-version.sh`).
-Pull requests run unit tests and a debug build through `ci.yml`.
+Pull requests run the version tests, unit tests and the same signed release build through `ci.yml`.
 
 Releases are signed with a permanent key, so new versions install over old ones. CI fails
 rather than fall back to a debug key. Repository secrets:
