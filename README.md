@@ -1,13 +1,19 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="assets/icon.svg" width="72" height="72" alt="Disk Visualizer icon">
 
 # Disk Visualizer
 
-A disk space analyzer for Android, in the spirit of [WizTree](https://diskanalyzer.com/), built with
-Jetpack Compose and Material 3 (with dynamic color on Android 12+).
+**See what is really using your storage.** A fast disk space analyzer for Android, in the spirit of
+[WizTree](https://diskanalyzer.com/), built with Jetpack Compose and Material 3 (with dynamic color
+on Android 12+).
+
+[![CI](https://github.com/ChoiceZero/disk-visualizer/actions/workflows/ci.yml/badge.svg)](https://github.com/ChoiceZero/disk-visualizer/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/ChoiceZero/disk-visualizer?include_prereleases&label=latest%20APK)](https://github.com/ChoiceZero/disk-visualizer/releases)
 
 <img src="assets/screenshots/treemap.png" width="260" alt="Treemap and folder tree"> <img src="assets/screenshots/types-dark.png" width="260" alt="File types in dark theme">
 
 <img src="assets/screenshots/landscape.png" width="530" alt="Landscape layout">
+
+## Features
 
 | Feature | |
 |---|---|
@@ -19,21 +25,66 @@ Jetpack Compose and Material 3 (with dynamic color on Android 12+).
 | **Export** | Save the whole scan as CSV (path, type, size, size on disk, modified, file and folder counts) |
 | **Volumes** | Internal storage, SD cards and USB drives, or any single folder |
 
-Scanning lists folders in parallel and uses `lstat` for the real size on disk, so tens of
-thousands of files take well under a second.
+The layout adapts to the screen: treemap above the tabs in portrait, side by side in landscape and
+on tablets.
 
-The app needs **All files access** (Android 11+) or the storage permission (Android 8–10) to
-measure every folder. Folders that Android keeps private to other apps (`Android/data`, `Android/obb`)
+## Download
+
+Get the latest APK from the [Releases](https://github.com/ChoiceZero/disk-visualizer/releases) page
+and install it on a device running **Android 8.0 (API 26) or newer**. Releases are signed with a
+permanent key, so newer versions install over older ones.
+
+## Permissions and privacy
+
+To measure every folder, the app needs **All files access** (Android 11+) or the storage permission
+(Android 8–10). Folders that Android keeps private to other apps (`Android/data`, `Android/obb`)
 can't be read; the tree header shows how much space they and the system take.
 
+The app declares no network permission. Scans, statistics and exports all stay on the device.
+
+## How it works
+
+Scanning lists folders in parallel on a work-stealing pool and uses `lstat` for the real size on
+disk (`st_blocks`), so tens of thousands of files take well under a second. Symlinks are reported
+but never followed.
+
+Sizes are formatted with binary multiples, like other disk tools: `1.5 GB` means 1.5 × 1024³ bytes.
+The treemap uses a squarified layout; files too small to draw are grouped into a single tile per
+folder so the tile count stays bounded.
+
 ## Build
+
+Needs JDK 17+ and the Android SDK (compile SDK 37.2).
 
 ```sh
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-Needs JDK 17+ and the Android SDK (compile SDK 37.2). Unit tests cover the treemap layout,
-rendering, scanner, file-type analysis, search, CSV export and tree edits.
+The debug APK lands in `app/build/outputs/apk/debug/app-debug.apk`.
+
+Unit tests cover the treemap layout and rendering, scanner, file-type analysis, search, CSV export
+and tree edits:
+
+```sh
+./gradlew :app:testDebugUnitTest
+```
+
+A local release build falls back to the debug signing key:
+
+```sh
+./gradlew :app:assembleRelease -PappVersionName=0.0.0 -PappVersionCode=1
+```
+
+## Project layout
+
+```
+app/src/main/java/dev/diskvisualizer/
+├── scan/       parallel scanner, volume discovery, lstat and NIO listers
+├── model/      node tree and size formatting
+├── analysis/   file-type stats, search, CSV export, tree edits
+├── treemap/    squarified layout and cushion shading
+└── ui/         Compose screens, treemap view, details sheet, settings
+```
 
 ## Releases
 
@@ -48,8 +99,8 @@ release:
 Version logic lives in `.github/scripts/next-version.sh` (tested by `test-next-version.sh`).
 Pull requests run the version tests, unit tests and the same signed release build through `ci.yml`.
 
-Releases are signed with a permanent key, so new versions install over old ones. CI fails
-rather than fall back to a debug key. Repository secrets:
+Releases are signed with a permanent key, so new versions install over old ones. CI fails rather
+than fall back to a debug key. Repository secrets:
 
 | Secret | Purpose |
 |---|---|
