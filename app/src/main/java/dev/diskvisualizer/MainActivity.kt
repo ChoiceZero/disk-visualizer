@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import dev.diskvisualizer.ui.AboutScreen
 import dev.diskvisualizer.ui.DiskVisualizerTheme
 import dev.diskvisualizer.ui.HomeScreen
 import dev.diskvisualizer.ui.ResultsScreen
@@ -60,6 +61,8 @@ private fun App(vm: DiskViewModel) {
     val context = LocalContext.current
     var permitted by remember { mutableStateOf(hasStorageAccess(context)) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var aboutOpen by rememberSaveable { mutableStateOf(false) }
+    val version = remember { appVersion(context) }
     LifecycleResumeEffect(Unit) {
         permitted = hasStorageAccess(context)
         vm.refreshVolumes()
@@ -75,6 +78,12 @@ private fun App(vm: DiskViewModel) {
 
     val scan = vm.activeScan
     when {
+        aboutOpen -> AboutScreen(
+            version = version,
+            update = vm.update,
+            onCheckForUpdates = { vm.checkForUpdates(version) },
+            onBack = { aboutOpen = false },
+        )
         scan != null && !vm.showHome -> ScanningScreen(scan, onCancel = vm::cancelScan)
         vm.showHome || vm.session == null -> HomeScreen(
             volumes = vm.volumes,
@@ -94,6 +103,7 @@ private fun App(vm: DiskViewModel) {
             onScan = vm::startScan,
             onOpenResults = vm::openResults,
             onOpenSettings = { settingsOpen = true },
+            onOpenAbout = { aboutOpen = true },
         )
         else -> ResultsScreen(
             vm,
@@ -102,10 +112,14 @@ private fun App(vm: DiskViewModel) {
                 exportLauncher.launch("disk-visualizer-$stamp.csv")
             },
             onOpenSettings = { settingsOpen = true },
+            onOpenAbout = { aboutOpen = true },
         )
     }
     if (settingsOpen) SettingsDialog(vm.settings) { settingsOpen = false }
 }
+
+private fun appVersion(context: Context): String =
+    context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unknown"
 
 private fun requestAllFilesAccess(context: Context) {
     val app = Intent(SystemSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))

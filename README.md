@@ -24,6 +24,7 @@ on Android 12+).
 | **Actions** | Open, share, copy path, rescan a folder, delete files and folders (totals update in place) |
 | **Export** | Save the whole scan as CSV (path, type, size, size on disk, modified, file and folder counts) |
 | **Volumes** | Internal storage, SD cards and USB drives, or any single folder |
+| **Updates** | About (in the ⋮ menu) checks GitHub for a newer release. Stable installs see releases; pre-release installs also see pre-releases |
 
 The layout adapts to the screen: treemap above the tabs in portrait, side by side in landscape and
 on tablets.
@@ -50,7 +51,8 @@ To scan them too, run [Shizuku](https://shizuku.rikka.app/) and tap **Allow** on
 of the home screen. Scans then go through a small service that Shizuku starts as the shell user,
 which can read those folders. If Shizuku stops, scans fall back to the app's own access.
 
-The app declares no network permission. Scans, statistics and exports all stay on the device.
+Scans, statistics and exports all stay on the device. The app goes online only when you tap
+**Check for updates** on the About screen, to read the release list from GitHub.
 
 ## How it works
 
@@ -94,7 +96,8 @@ app/src/main/java/dev/diskvisualizer/
 ├── model/      node tree and size formatting
 ├── analysis/   file-type stats, search, CSV export, tree edits
 ├── treemap/    squarified layout and cushion shading
-└── ui/         Compose screens, treemap view, details sheet, settings
+├── update/     release version ordering and the GitHub update check
+└── ui/         Compose screens, treemap view, details sheet, settings, about
 ```
 
 ## Releases

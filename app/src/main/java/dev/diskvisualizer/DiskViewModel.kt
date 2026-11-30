@@ -20,6 +20,8 @@ import dev.diskvisualizer.scan.Scanner
 import dev.diskvisualizer.scan.Volume
 import dev.diskvisualizer.scan.Volumes
 import dev.diskvisualizer.shizuku.ShizukuAccess
+import dev.diskvisualizer.update.UpdateState
+import dev.diskvisualizer.update.checkForUpdate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -57,6 +59,16 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var analysis by mutableStateOf<Analysis?>(null)
         private set
+
+    /** The latest update check, shown on the About screen. */
+    var update by mutableStateOf<UpdateState>(UpdateState.Idle)
+        private set
+
+    fun checkForUpdates(currentVersion: String) {
+        if (update == UpdateState.Checking) return
+        update = UpdateState.Checking
+        viewModelScope.launch { update = checkForUpdate(currentVersion) }
+    }
 
     /** Shows the home screen even when a scan result exists. */
     var showHome by mutableStateOf(true)

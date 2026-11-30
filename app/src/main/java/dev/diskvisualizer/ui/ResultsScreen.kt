@@ -26,8 +26,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ZoomIn
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -65,7 +64,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () -> Unit) {
+fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () -> Unit, onOpenAbout: () -> Unit) {
     val session = vm.session ?: return
     val analysis = vm.analysis ?: return
     val focus = vm.focus ?: session.root
@@ -92,22 +91,15 @@ fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () ->
                 },
                 actions = {
                     IconButton(onClick = { vm.refresh(session.root) }) { Icon(Icons.Filled.Refresh, "Rescan") }
-                    var menu by remember { mutableStateOf(false) }
-                    Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text("Export CSV") },
-                                leadingIcon = { Icon(Icons.Filled.FileDownload, null) },
-                                onClick = { menu = false; onExport() },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Settings") },
-                                leadingIcon = { Icon(Icons.Filled.Settings, null) },
-                                onClick = { menu = false; onOpenSettings() },
-                            )
-                        }
-                    }
+                    OverflowMenu(
+                        listOf(
+                            listOf(MenuEntry("Export CSV", Icons.Filled.FileDownload, onExport)),
+                            listOf(
+                                MenuEntry("Settings", Icons.Filled.Settings, onOpenSettings),
+                                MenuEntry("About", Icons.Outlined.Info, onOpenAbout),
+                            ),
+                        ),
+                    )
                 },
             )
         },

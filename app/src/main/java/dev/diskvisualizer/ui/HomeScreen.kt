@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.SdCard
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -36,7 +37,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
@@ -76,6 +76,7 @@ fun HomeScreen(
     onScan: (Volume) -> Unit,
     onOpenResults: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenAbout: () -> Unit,
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -85,7 +86,14 @@ fun HomeScreen(
             LargeTopAppBar(
                 title = { Text("Disk Visualizer") },
                 actions = {
-                    IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, "Settings") }
+                    OverflowMenu(
+                        listOf(
+                            listOf(
+                                MenuEntry("Settings", Icons.Filled.Settings, onOpenSettings),
+                                MenuEntry("About", Icons.Outlined.Info, onOpenAbout),
+                            ),
+                        ),
+                    )
                 },
                 scrollBehavior = scroll,
             )
