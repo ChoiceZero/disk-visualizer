@@ -32,13 +32,23 @@ on tablets.
 
 Get the latest APK from the [Releases](https://github.com/ChoiceZero/disk-visualizer/releases) page
 and install it on a device running **Android 8.0 (API 26) or newer**. Releases are signed with a
-permanent key, so newer versions install over older ones.
+permanent key, so newer versions install over older ones. Its certificate's SHA-256 fingerprint is
+
+```
+B9:AE:78:41:5B:4E:0D:63:2F:BC:8B:12:0F:45:A0:7D:4E:3C:31:15:36:03:7F:EB:4B:5C:3D:58:FA:A7:E0:22
+```
+
+and CI refuses to publish an APK signed with any other key.
 
 ## Permissions and privacy
 
 To measure every folder, the app needs **All files access** (Android 11+) or the storage permission
-(Android 8–10). Folders that Android keeps private to other apps (`Android/data`, `Android/obb`)
-can't be read; the tree header shows how much space they and the system take.
+(Android 8–10). Since Android 11, `Android/data` and `Android/obb` stay private to the apps that own
+them, even with All files access; the tree header shows how much space they and the system take.
+
+To scan them too, run [Shizuku](https://shizuku.rikka.app/) and tap **Allow** on the Shizuku card
+of the home screen. Scans then go through a small service that Shizuku starts as the shell user,
+which can read those folders. If Shizuku stops, scans fall back to the app's own access.
 
 The app declares no network permission. Scans, statistics and exports all stay on the device.
 
@@ -80,6 +90,7 @@ A local release build falls back to the debug signing key:
 ```
 app/src/main/java/dev/diskvisualizer/
 ├── scan/       parallel scanner, volume discovery, lstat and NIO listers
+├── shizuku/    Shizuku connection and the list service it runs (Android/data, Android/obb)
 ├── model/      node tree and size formatting
 ├── analysis/   file-type stats, search, CSV export, tree edits
 ├── treemap/    squarified layout and cushion shading
@@ -99,8 +110,9 @@ release:
 Version logic lives in `.github/scripts/next-version.sh` (tested by `test-next-version.sh`).
 Pull requests run the version tests, unit tests and the same signed release build through `ci.yml`.
 
-Releases are signed with a permanent key, so new versions install over old ones. CI fails rather
-than fall back to a debug key. Repository secrets:
+Releases are signed with a permanent key, so new versions install over old ones. CI fails unless
+the APK's certificate matches the fingerprint pinned in `build.yml` (`RELEASE_CERT_SHA256`), so
+neither a debug key nor a replaced keystore can slip through. Repository secrets:
 
 | Secret | Purpose |
 |---|---|

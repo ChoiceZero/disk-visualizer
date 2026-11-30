@@ -63,6 +63,7 @@ private fun App(vm: DiskViewModel) {
     LifecycleResumeEffect(Unit) {
         permitted = hasStorageAccess(context)
         vm.refreshVolumes()
+        vm.shizuku.update()
         onPauseOrDispose {}
     }
     val legacyRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -79,6 +80,8 @@ private fun App(vm: DiskViewModel) {
             volumes = vm.volumes,
             hasPermission = permitted,
             hasResults = vm.session != null,
+            shizuku = vm.shizuku.state,
+            onRequestShizuku = vm.shizuku::requestPermission,
             onRequestPermission = {
                 if (Build.VERSION.SDK_INT >= 30) {
                     requestAllFilesAccess(context)
