@@ -1,5 +1,108 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="assets/icon.svg" width="72" height="72" alt="Disk Visualizer icon">
 
-# Disk-visualizer
+# Disk Visualizer
 
-Created in [T3 Code](https://t3.codes).
+**See what is really using your storage.** A fast disk space analyzer for Android, in the spirit of
+[WizTree](https://diskanalyzer.com/), built with Jetpack Compose and Material 3 (with dynamic color
+on Android 12+).
+
+[![CI](https://github.com/ChoiceZero/disk-visualizer/actions/workflows/ci.yml/badge.svg)](https://github.com/ChoiceZero/disk-visualizer/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/ChoiceZero/disk-visualizer?include_prereleases&label=latest%20APK)](https://github.com/ChoiceZero/disk-visualizer/releases)
+
+<img src="assets/screenshots/treemap.png" width="260" alt="Treemap and folder tree"> <img src="assets/screenshots/types-dark.png" width="260" alt="File types in dark theme">
+
+<img src="assets/screenshots/landscape.png" width="530" alt="Landscape layout">
+
+## Features
+
+| Feature | |
+|---|---|
+| **Treemap** | Every file is a square whose area matches its size, colored by file type and shaded with cushions so nested folders stand out. Tap a tile to identify it, double-tap to zoom into its folder, long-press for actions. Breadcrumbs and Back zoom out |
+| **Tree** | The folder tree with sizes, share of the parent folder and file counts. Sort by size, name, file count or date. Selecting in the treemap expands and scrolls the tree to the item |
+| **Files** | Every file, largest first, with search: substrings (`whatsapp`), wildcards (`*.mp4`, `IMG_????.jpg`) and paths (`/DCIM/`) |
+| **Types** | Space used per file extension with its treemap color. Tap one to highlight its files in the treemap |
+| **Actions** | Open, share, copy path, rescan a folder, delete files and folders (totals update in place) |
+| **Export** | Save the whole scan as CSV (path, type, size, size on disk, modified, file and folder counts) |
+| **Volumes** | Internal storage, SD cards and USB drives, or any single folder |
+
+The layout adapts to the screen: treemap above the tabs in portrait, side by side in landscape and
+on tablets.
+
+## Download
+
+Get the latest APK from the [Releases](https://github.com/ChoiceZero/disk-visualizer/releases) page
+and install it on a device running **Android 8.0 (API 26) or newer**. Releases are signed with a
+permanent key, so newer versions install over older ones.
+
+## Permissions and privacy
+
+To measure every folder, the app needs **All files access** (Android 11+) or the storage permission
+(Android 8–10). Folders that Android keeps private to other apps (`Android/data`, `Android/obb`)
+can't be read; the tree header shows how much space they and the system take.
+
+The app declares no network permission. Scans, statistics and exports all stay on the device.
+
+## How it works
+
+Scanning lists folders in parallel on a work-stealing pool and uses `lstat` for the real size on
+disk (`st_blocks`), so tens of thousands of files take well under a second. Symlinks are reported
+but never followed.
+
+Sizes are formatted with binary multiples, like other disk tools: `1.5 GB` means 1.5 × 1024³ bytes.
+The treemap uses a squarified layout; files too small to draw are grouped into a single tile per
+folder so the tile count stays bounded.
+
+## Build
+
+Needs JDK 17+ and the Android SDK (compile SDK 37.2).
+
+```sh
+./gradlew :app:testDebugUnitTest :app:assembleDebug
+```
+
+The debug APK lands in `app/build/outputs/apk/debug/app-debug.apk`.
+
+Unit tests cover the treemap layout and rendering, scanner, file-type analysis, search, CSV export
+and tree edits:
+
+```sh
+./gradlew :app:testDebugUnitTest
+```
+
+A local release build falls back to the debug signing key:
+
+```sh
+./gradlew :app:assembleRelease -PappVersionName=0.0.0 -PappVersionCode=1
+```
+
+## Project layout
+
+```
+app/src/main/java/dev/diskvisualizer/
+├── scan/       parallel scanner, volume discovery, lstat and NIO listers
+├── model/      node tree and size formatting
+├── analysis/   file-type stats, search, CSV export, tree edits
+├── treemap/    squarified layout and cushion shading
+└── ui/         Compose screens, treemap view, details sheet, settings
+```
+
+## Releases
+
+Two manual workflows (Actions → *Run workflow*) build a signed APK and publish it as a GitHub
+release:
+
+| Workflow | Version | Release notes list the PRs merged since |
+|---|---|---|
+| **Release** | `x.x.y`, starting at `0.0.1` | the last stable release |
+| **Pre-release** | `x.x.x.y`, numbered builds of the next stable version (`0.0.2.1`, `0.0.2.2`, …) | the last pre-release |
+
+Version logic lives in `.github/scripts/next-version.sh` (tested by `test-next-version.sh`).
+Pull requests run the version tests, unit tests and the same signed release build through `ci.yml`.
+
+Releases are signed with a permanent key, so new versions install over old ones. CI fails rather
+than fall back to a debug key. Repository secrets:
+
+| Secret | Purpose |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 release.jks`: the release keystore |
+| `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Its credentials |

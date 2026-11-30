@@ -1,0 +1,285 @@
+package dev.diskvisualizer.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.diskvisualizer.DiskViewModel
+import dev.diskvisualizer.Tab as ResultTab
+import dev.diskvisualizer.model.Node
+import dev.diskvisualizer.model.formatCount
+import dev.diskvisualizer.model.formatFiles
+import dev.diskvisualizer.model.formatFolders
+import dev.diskvisualizer.model.formatPercent
+import dev.diskvisualizer.model.formatSize
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () -> Unit) {
+    val session = vm.session ?: return
+    val analysis = vm.analysis ?: return
+    val focus = vm.focus ?: session.root
+    val version = vm.treeVersion
+    var sheetNode by remember { mutableStateOf<Node?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
+    BackHandler(enabled = focus.parent != null) { vm.zoomOut() }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = { IconButton(onClick = vm::openHome) { Icon(Icons.Filled.Home, "Home") } },
+                title = {
+                    Column {
+                        Text(session.volume.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "${formatSize(session.root.size)} · ${formatFiles(session.root.fileCount)} · " +
+                                formatDuration(session.durationMs),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { vm.refresh(session.root) }) { Icon(Icons.Filled.Refresh, "Rescan") }
+                    var menu by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Export CSV") },
+                                leadingIcon = { Icon(Icons.Filled.FileDownload, null) },
+                                onClick = { menu = false; onExport() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Settings") },
+                                leadingIcon = { Icon(Icons.Filled.Settings, null) },
+                                onClick = { menu = false; onOpenSettings() },
+                            )
+                        }
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (vm.busy != null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val wide = maxWidth > maxHeight && maxWidth >= 600.dp
+                val map = @Composable { modifier: Modifier ->
+                    Column(modifier) {
+                        Breadcrumbs(focus, session.volume.label, onPick = vm::zoom, onUp = { vm.zoomOut() })
+                        TreemapView(
+                            root = focus,
+                            version = version,
+                            analysis = analysis,
+                            cushion = vm.settings.cushion,
+                            highlightExtension = vm.highlightExtension,
+                            selected = vm.selected,
+                            onSelect = { vm.select(it, reveal = true) },
+                            onZoom = { vm.zoom(it) },
+                            onLongPress = { vm.select(it, reveal = true); sheetNode = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .padding(horizontal = 8.dp)
+                                .clip(MaterialTheme.shapes.medium),
+                        )
+                        Selection(vm.selected, onZoom = vm::zoom, onMore = { sheetNode = it })
+                    }
+                }
+                val panel = @Composable { modifier: Modifier ->
+                    Column(modifier) {
+                        PrimaryTabRow(selectedTabIndex = vm.tab.ordinal) {
+                            ResultTab.entries.forEach { t ->
+                                Tab(selected = vm.tab == t, onClick = { vm.tab = t }, text = { Text(t.name) })
+                            }
+                        }
+                        Box(Modifier.weight(1f)) {
+                            when (vm.tab) {
+                                ResultTab.Tree -> TreeTab(
+                                    session = session,
+                                    version = version,
+                                    expanded = vm.expanded,
+                                    sort = vm.treeSort,
+                                    selected = vm.selected,
+                                    revealToken = vm.revealToken,
+                                    onSort = { vm.treeSort = it },
+                                    onToggle = vm::toggleExpanded,
+                                    onSelect = { vm.select(it) },
+                                    onLongPress = { vm.select(it); sheetNode = it },
+                                )
+                                ResultTab.Files -> FilesTab(
+                                    analysis = analysis,
+                                    version = version,
+                                    query = vm.fileQuery,
+                                    selected = vm.selected,
+                                    onQuery = { vm.fileQuery = it },
+                                    onSelect = { vm.select(it) },
+                                    onLongPress = { vm.select(it); sheetNode = it },
+                                )
+                                ResultTab.Types -> TypesTab(
+                                    analysis = analysis,
+                                    totalSize = session.root.size,
+                                    highlight = vm.highlightExtension,
+                                    onHighlight = { vm.highlightExtension = it },
+                                    onShowFiles = vm::showFilesOfType,
+                                )
+                            }
+                        }
+                    }
+                }
+                if (wide) {
+                    Row(Modifier.fillMaxSize()) {
+                        map(Modifier.weight(1.2f).fillMaxSize())
+                        panel(Modifier.weight(1f).fillMaxSize())
+                    }
+                } else {
+                    Column(Modifier.fillMaxSize()) {
+                        map(Modifier.weight(1f).fillMaxWidth())
+                        panel(Modifier.weight(1.1f).fillMaxWidth())
+                    }
+                }
+            }
+        }
+    }
+    sheetNode?.let { n ->
+        NodeSheet(
+            node = n,
+            onDismiss = { sheetNode = null },
+            onZoom = vm::zoom,
+            onReveal = { vm.tab = ResultTab.Tree; vm.select(it, reveal = true) },
+            onRefresh = vm::refresh,
+            onDelete = vm::delete,
+        )
+    }
+}
+
+private fun formatDuration(ms: Long) =
+    if (ms < 1000) "$ms ms" else String.format(Locale.US, "%.1f s", ms / 1000.0)
+
+@Composable
+private fun Breadcrumbs(focus: Node, rootLabel: String, onPick: (Node) -> Unit, onUp: () -> Unit) {
+    val lineage = remember(focus) { focus.lineage() }
+    val state = rememberLazyListState()
+    LaunchedEffect(lineage.size) { state.scrollToItem(lineage.lastIndex.coerceAtLeast(0)) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onUp, enabled = focus.parent != null) { Icon(Icons.Filled.ArrowUpward, "Up one folder") }
+        LazyRow(
+            state = state,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            contentPadding = PaddingValues(end = 8.dp),
+        ) {
+            itemsIndexed(lineage) { i, n ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (i > 0) {
+                        Icon(
+                            Icons.Filled.ChevronRight,
+                            null,
+                            Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    FilterChip(
+                        selected = i == lineage.lastIndex,
+                        onClick = { onPick(n) },
+                        label = { Text(if (n.parent == null) rootLabel else n.name, maxLines = 1) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Selection(node: Node?, onZoom: (Node) -> Unit, onMore: (Node) -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().padding(8.dp),
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (node == null) {
+                Text(
+                    "Tap a tile to see what it is · double-tap to zoom in",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                return@Row
+            }
+            Icon(iconFor(node), null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(node.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                Text(
+                    buildString {
+                        append(formatSize(node.size))
+                        node.parent?.let { append(" · ${formatPercent(node.size, it.size)} of ${it.name.substringAfterLast('/')}") }
+                        if (node.isDirectory) append(" · ${formatFiles(node.fileCount)}")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (node.isDirectory) {
+                IconButton(onClick = { onZoom(node) }) { Icon(Icons.Filled.ZoomIn, "Zoom in") }
+            }
+            IconButton(onClick = { onMore(node) }) { Icon(Icons.Filled.MoreVert, "Details and actions") }
+        }
+    }
+}

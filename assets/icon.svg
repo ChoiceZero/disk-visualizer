@@ -1,4 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#7c3aed"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="26" font-weight="600" fill="#ffffff">DV</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <rect width="108" height="108" rx="24" fill="#4F378B"/>
+  <rect x="22" y="22" width="35" height="64" rx="3" fill="#EADDFF"/>
+  <rect x="59" y="22" width="27" height="30" rx="3" fill="#D0BCFF"/>
+  <rect x="59" y="54" width="14" height="32" rx="3" fill="#CCC2DC"/>
+  <rect x="75" y="54" width="11" height="15" rx="3" fill="#EFB8C8"/>
+  <rect x="75" y="71" width="11" height="15" rx="3" fill="#EFB8C8"/>
 </svg>

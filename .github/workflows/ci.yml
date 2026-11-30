@@ -1,0 +1,28 @@
+# Checks pull requests: the release version logic, unit tests and the same signed release build
+# that Release and Pre-release use (build.yml). Publishes nothing.
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  version-logic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: .github/scripts/test-next-version.sh
+
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      version: 0.0.0.${{ github.run_number }}
+      version_code: "1"
+    secrets: inherit

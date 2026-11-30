@@ -1,0 +1,78 @@
+# Picks the next version, builds the signed APK (build.yml) and publishes it as a GitHub release.
+# Called by release.yml and prerelease.yml.
+name: Publish
+
+on:
+  workflow_call:
+    inputs:
+      channel:
+        description: "release or prerelease"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      tag: ${{ steps.next.outputs.tag }}
+      version_code: ${{ steps.next.outputs.version_code }}
+      previous_tag: ${{ steps.next.outputs.previous_tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: next
+        shell: bash # Fails the step if the script fails, despite the pipe.
+        run: .github/scripts/next-version.sh "${{ inputs.channel }}" | tee -a "$GITHUB_OUTPUT"
+      - name: Summary
+        run: |
+          echo "### ${{ inputs.channel == 'prerelease' && 'Pre-release' || 'Release' }} ${{ steps.next.outputs.tag }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Notes list the pull requests merged since \`${{ steps.next.outputs.previous_tag || 'the first commit' }}\`." >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: version
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      version_code: ${{ needs.version.outputs.version_code }}
+    secrets: inherit
+
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v6
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PREVIOUS_TAG: ${{ needs.version.outputs.previous_tag }}
+          PRERELEASE: ${{ inputs.channel == 'prerelease' }}
+        run: |
+          # Lists the PRs merged since PREVIOUS_TAG: the last stable release for a release,
+          # the last pre-release for a pre-release, or every PR when there is none yet.
+          .github/scripts/release-notes.sh "$PREVIOUS_TAG" "$GITHUB_SHA" > notes.md
+          cat notes.md
+
+          flags=(--latest)
+          if [ "$PRERELEASE" = true ]; then flags=(--prerelease --latest=false); fi
+          gh release create "$TAG" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "Disk Visualizer $VERSION" \
+            --notes-file notes.md \
+            "${flags[@]}"
