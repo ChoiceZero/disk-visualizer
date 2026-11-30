@@ -19,6 +19,7 @@ import dev.diskvisualizer.scan.ScanProgress
 import dev.diskvisualizer.scan.Scanner
 import dev.diskvisualizer.scan.Volume
 import dev.diskvisualizer.scan.Volumes
+import dev.diskvisualizer.shizuku.ShizukuAccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -41,7 +42,10 @@ enum class TreeSort { Size, Name, Files, Modified }
 
 class DiskViewModel(app: Application) : AndroidViewModel(app) {
     val settings = Settings(app)
-    private val scanner = Scanner(AndroidLister())
+    val shizuku = ShizukuAccess(app)
+
+    // Through Shizuku when it is connected, so Android/data and Android/obb are measured too.
+    private val scanner get() = Scanner(shizuku.lister ?: AndroidLister())
     private val editLock = Mutex()
     private var scanJob: Job? = null
 
@@ -87,6 +91,10 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshVolumes() {
         volumes = Volumes.list(getApplication())
+    }
+
+    override fun onCleared() {
+        shizuku.close()
     }
 
     fun startScan(volume: Volume) {

@@ -1,5 +1,6 @@
 package dev.diskvisualizer.ui
 
+import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.SdCard
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -58,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import dev.diskvisualizer.model.formatSize
 import dev.diskvisualizer.scan.Volume
 import dev.diskvisualizer.scan.Volumes
+import dev.diskvisualizer.shizuku.ShizukuState
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,7 +70,9 @@ fun HomeScreen(
     volumes: List<Volume>,
     hasPermission: Boolean,
     hasResults: Boolean,
+    shizuku: ShizukuState,
     onRequestPermission: () -> Unit,
+    onRequestShizuku: () -> Unit,
     onScan: (Volume) -> Unit,
     onOpenResults: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -131,6 +137,10 @@ fun HomeScreen(
                     )
                 }
             }
+            // Before Android 11 the storage permission already covers Android/data and Android/obb.
+            if (Build.VERSION.SDK_INT >= 30) {
+                item { ShizukuCard(shizuku, onRequestShizuku) }
+            }
         }
     }
     if (picking) {
@@ -170,6 +180,38 @@ private fun PermissionCard(onRequest: () -> Unit) {
             )
             Button(onClick = onRequest, Modifier.testTag("grant")) { Text("Allow access") }
         }
+    }
+}
+
+@Composable
+private fun ShizukuCard(state: ShizukuState, onRequest: () -> Unit) {
+    val (title, detail) = when (state) {
+        ShizukuState.Ready -> "Shizuku connected" to "Scans include Android/data and Android/obb"
+        ShizukuState.Connecting -> "Connecting to Shizuku…" to "Scans include Android/data and Android/obb once connected"
+        ShizukuState.NeedsPermission -> "Scan Android/data and Android/obb" to
+            "Shizuku is running. Allow Disk Visualizer to use it to read the folders Android hides from apps."
+        ShizukuState.Denied -> "Shizuku permission denied" to
+            "Allow Disk Visualizer in the Shizuku app to scan Android/data and Android/obb."
+        ShizukuState.Unavailable -> "Scan Android/data and Android/obb" to
+            "Start Shizuku and Disk Visualizer can read the folders Android hides from apps."
+    }
+    OutlinedCard(Modifier.fillMaxWidth().testTag("shizuku")) {
+        ListItem(
+            headlineContent = { Text(title) },
+            supportingContent = { Text(detail) },
+            leadingContent = {
+                Icon(
+                    if (state == ShizukuState.Ready) Icons.Filled.VerifiedUser else Icons.Filled.AdminPanelSettings,
+                    null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            },
+            trailingContent = if (state == ShizukuState.NeedsPermission) {
+                { Button(onClick = onRequest, Modifier.testTag("shizuku-allow")) { Text("Allow") } }
+            } else {
+                null
+            },
+        )
     }
 }
 

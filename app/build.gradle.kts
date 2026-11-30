@@ -45,6 +45,8 @@ android {
 
     buildFeatures {
         compose = true
+        aidl = true // The Shizuku list service (IListService.aidl).
+        buildConfig = true
     }
 
     packaging {
@@ -73,6 +75,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
 
     testImplementation(libs.junit)
 }

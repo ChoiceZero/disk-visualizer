@@ -56,14 +56,18 @@ jobs:
           -PappVersionName=${{ inputs.version }}
           -PappVersionCode=${{ inputs.version_code }}
 
+      # Fails unless the APK carries exactly the permanent key's certificate (README lists it).
       - name: Verify release signature
+        env:
+          RELEASE_CERT_SHA256: b9ae78415b4e0d632fbc8b120f45a07d4e3c311536037feb4b5c3d58faa7e022
         run: |
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)
           apk=app/build/outputs/apk/release/app-release.apk
           certs=$("$apksigner" verify --print-certs "$apk")
           echo "$certs" | grep -E 'DN|SHA-256'
-          if echo "$certs" | grep -q 'CN=Android Debug'; then
-            echo "::error::The release APK is signed with a debug key."
+          signers=$(echo "$certs" | grep -oP 'certificate SHA-256 digest: \K[0-9a-f]+' | sort -u)
+          if [ "$signers" != "$RELEASE_CERT_SHA256" ]; then
+            echo "::error::The release APK is not signed with the permanent release key (expected $RELEASE_CERT_SHA256)."
             exit 1
           fi
           mv "$apk" "disk-visualizer-${{ inputs.version }}.apk"
