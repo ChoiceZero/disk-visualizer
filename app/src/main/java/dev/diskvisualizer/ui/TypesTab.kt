@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +45,7 @@ fun TypesTab(
     highlight: String?,
     onHighlight: (String?) -> Unit,
     onShowFiles: (String) -> Unit,
+    contentPadding: PaddingValues = PaddingValues(),
 ) {
     Column(Modifier.fillMaxSize()) {
         if (highlight != null) {
@@ -55,7 +57,7 @@ fun TypesTab(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-        LazyColumn(Modifier.fillMaxSize().testTag("types")) {
+        LazyColumn(Modifier.fillMaxSize().testTag("types"), contentPadding = contentPadding) {
             items(analysis.extensions, key = { it.extension }) { e ->
                 val share = if (totalSize > 0) e.size.toFloat() / totalSize else 0f
                 val bg = if (e.extension == highlight) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent

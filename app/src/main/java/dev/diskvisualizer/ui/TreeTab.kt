@@ -7,6 +7,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -90,6 +91,7 @@ fun TreeTab(
     onToggle: (Node) -> Unit,
     onSelect: (Node) -> Unit,
     onLongPress: (Node) -> Unit,
+    contentPadding: PaddingValues = PaddingValues(),
 ) {
     val root = session.root
     val rows = remember(root, version, expanded, sort) { flatten(root, expanded, sort) }
@@ -99,7 +101,7 @@ fun TreeTab(
         val idx = rows.indexOfFirst { it.node === selected }
         if (idx >= 0) state.animateScrollToItem((idx + 1 - 2).coerceAtLeast(0))
     }
-    LazyColumn(state = state, modifier = Modifier.testTag("tree")) {
+    LazyColumn(state = state, modifier = Modifier.testTag("tree"), contentPadding = contentPadding) {
         item(key = "header") { TreeHeader(session, sort, onSort) }
         itemsIndexed(rows, key = { _, r -> System.identityHashCode(r.node) }) { _, row ->
             TreeRowItem(

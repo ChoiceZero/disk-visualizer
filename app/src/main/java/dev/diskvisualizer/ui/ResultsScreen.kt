@@ -1,6 +1,26 @@
 package dev.diskvisualizer.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,12 +53,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -90,7 +108,6 @@ fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () ->
                     }
                 },
                 actions = {
-                    IconButton(onClick = { vm.refresh(session.root) }) { Icon(Icons.Filled.Refresh, "Rescan") }
                     OverflowMenu(
                         listOf(
                             listOf(MenuEntry("Export CSV", Icons.Filled.FileDownload, onExport)),
@@ -132,44 +149,47 @@ fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () ->
                     }
                 }
                 val panel = @Composable { modifier: Modifier ->
-                    Column(modifier) {
-                        PrimaryTabRow(selectedTabIndex = vm.tab.ordinal) {
-                            ResultTab.entries.forEach { t ->
-                                Tab(selected = vm.tab == t, onClick = { vm.tab = t }, text = { Text(t.name) })
-                            }
+                    Box(modifier) {
+                        // The toolbar floats over the bottom of the lists, so they scroll clear of it.
+                        var barHeight by remember { mutableIntStateOf(0) }
+                        val listPadding = PaddingValues(
+                            bottom = with(LocalDensity.current) { barHeight.toDp() } + FloatingToolbarDefaults.ScreenOffset + 8.dp,
+                        )
+                        when (vm.tab) {
+                            ResultTab.Tree -> TreeTab(
+                                session = session,
+                                version = version,
+                                expanded = vm.expanded,
+                                sort = vm.treeSort,
+                                selected = vm.selected,
+                                revealToken = vm.revealToken,
+                                onSort = { vm.treeSort = it },
+                                onToggle = vm::toggleExpanded,
+                                onSelect = { vm.select(it) },
+                                onLongPress = { vm.select(it); sheetNode = it },
+                                contentPadding = listPadding,
+                            )
+                            ResultTab.Types -> TypesTab(
+                                analysis = analysis,
+                                totalSize = session.root.size,
+                                highlight = vm.highlightExtension,
+                                onHighlight = { vm.highlightExtension = it },
+                                onShowFiles = vm::showFilesOfType,
+                                contentPadding = listPadding,
+                            )
                         }
-                        Box(Modifier.weight(1f)) {
-                            when (vm.tab) {
-                                ResultTab.Tree -> TreeTab(
-                                    session = session,
-                                    version = version,
-                                    expanded = vm.expanded,
-                                    sort = vm.treeSort,
-                                    selected = vm.selected,
-                                    revealToken = vm.revealToken,
-                                    onSort = { vm.treeSort = it },
-                                    onToggle = vm::toggleExpanded,
-                                    onSelect = { vm.select(it) },
-                                    onLongPress = { vm.select(it); sheetNode = it },
-                                )
-                                ResultTab.Files -> FilesTab(
-                                    analysis = analysis,
-                                    version = version,
-                                    query = vm.fileQuery,
-                                    selected = vm.selected,
-                                    onQuery = { vm.fileQuery = it },
-                                    onSelect = { vm.select(it) },
-                                    onLongPress = { vm.select(it); sheetNode = it },
-                                )
-                                ResultTab.Types -> TypesTab(
-                                    analysis = analysis,
-                                    totalSize = session.root.size,
-                                    highlight = vm.highlightExtension,
-                                    onHighlight = { vm.highlightExtension = it },
-                                    onShowFiles = vm::showFilesOfType,
-                                )
-                            }
-                        }
+                        ResultsToolbar(
+                            tab = vm.tab,
+                            filesOpen = vm.filesOpen,
+                            busy = vm.busy != null,
+                            onTab = { vm.tab = it; vm.filesOpen = false },
+                            onFiles = { vm.filesOpen = true },
+                            onRescan = { vm.refresh(session.root) },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = FloatingToolbarDefaults.ScreenOffset)
+                                .onSizeChanged { barHeight = it.height },
+                        )
                     }
                 }
                 if (wide) {
@@ -186,12 +206,23 @@ fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () ->
             }
         }
     }
+    if (vm.filesOpen) {
+        FilesSheet(
+            analysis = analysis,
+            version = version,
+            query = vm.fileQuery,
+            selected = vm.selected,
+            onQuery = { vm.fileQuery = it },
+            onPick = { vm.select(it); sheetNode = it },
+            onDismiss = { vm.filesOpen = false },
+        )
+    }
     sheetNode?.let { n ->
         NodeSheet(
             node = n,
             onDismiss = { sheetNode = null },
-            onZoom = vm::zoom,
-            onReveal = { vm.tab = ResultTab.Tree; vm.select(it, reveal = true) },
+            onZoom = { vm.filesOpen = false; vm.zoom(it) },
+            onReveal = { vm.filesOpen = false; vm.tab = ResultTab.Tree; vm.select(it, reveal = true) },
             onRefresh = vm::refresh,
             onDelete = vm::delete,
         )
@@ -272,6 +303,68 @@ private fun Selection(node: Node?, onZoom: (Node) -> Unit, onMore: (Node) -> Uni
                 IconButton(onClick = { onZoom(node) }) { Icon(Icons.Filled.ZoomIn, "Zoom in") }
             }
             IconButton(onClick = { onMore(node) }) { Icon(Icons.Filled.MoreVert, "Details and actions") }
+        }
+    }
+}
+
+/** Floating navigation between the panels, with Rescan as its side button. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ResultsToolbar(
+    tab: ResultTab,
+    filesOpen: Boolean,
+    busy: Boolean,
+    onTab: (ResultTab) -> Unit,
+    onFiles: () -> Unit,
+    onRescan: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    HorizontalFloatingToolbar(
+        expanded = true,
+        floatingActionButton = {
+            FloatingToolbarDefaults.VibrantFloatingActionButton(
+                onClick = { if (!busy) onRescan() },
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(Modifier.size(24.dp), color = LocalContentColor.current, strokeWidth = 2.5.dp)
+                } else {
+                    Icon(Icons.Filled.Refresh, "Rescan")
+                }
+            }
+        },
+        modifier = modifier,
+        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
+    ) {
+        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolbarItem(Icons.Filled.AccountTree, "Tree", selected = !filesOpen && tab == ResultTab.Tree) { onTab(ResultTab.Tree) }
+            ToolbarItem(Icons.Filled.Description, "Files", selected = filesOpen, onClick = onFiles)
+            ToolbarItem(Icons.Filled.Category, "Types", selected = !filesOpen && tab == ResultTab.Types) { onTab(ResultTab.Types) }
+        }
+    }
+}
+
+/** An icon that grows a label inside a pill while it is selected. */
+@Composable
+private fun ToolbarItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val container by animateColorAsState(if (selected) colors.secondaryContainer else Color.Transparent, label = "container")
+    val content by animateColorAsState(if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant, label = "content")
+    Row(
+        Modifier
+            .animateContentSize()
+            .height(48.dp)
+            .clip(CircleShape)
+            .background(container)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, if (selected) null else label, tint = content)
+        if (selected) {
+            Spacer(Modifier.width(8.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
         }
     }
 }

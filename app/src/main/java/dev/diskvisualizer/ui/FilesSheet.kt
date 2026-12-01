@@ -1,34 +1,47 @@
 package dev.diskvisualizer.ui
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,26 +53,49 @@ import dev.diskvisualizer.model.formatCount
 import dev.diskvisualizer.model.formatFiles
 import dev.diskvisualizer.model.formatFolders
 import dev.diskvisualizer.model.formatSize
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val MAX_SHOWN = 1000
 
 private class Matches(val shown: List<Node>, val count: Int, val bytes: Long)
 
-/** Every file of the scan, largest first, with a search box. */
-@OptIn(ExperimentalFoundationApi::class)
+/** A sheet with every file of the scan, largest first, and a search box. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FilesTab(
+fun FilesSheet(
     analysis: Analysis,
     version: Int,
     query: String,
     selected: Node?,
     onQuery: (String) -> Unit,
-    onSelect: (Node) -> Unit,
-    onLongPress: (Node) -> Unit,
+    onPick: (Node) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+    ) {
+        Text(
+            "Largest files",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
+        FileList(analysis, version, query, selected, onQuery, onPick)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FileList(
+    analysis: Analysis,
+    version: Int,
+    query: String,
+    selected: Node?,
+    onQuery: (String) -> Unit,
+    onPick: (Node) -> Unit,
 ) {
     val matches by produceState<Matches?>(null, analysis, version, query) {
         value = withContext(Dispatchers.Default) {
@@ -79,35 +115,47 @@ fun FilesTab(
     }
     val dateFormat = DateFormat.getDateInstance(DateFormat.MEDIUM)
     Column(Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQuery,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("search"),
-            placeholder = { Text("Search files, e.g. *.mp4 or whatsapp") },
-            leadingIcon = { Icon(Icons.Filled.Search, null) },
-            trailingIcon = {
-                if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Close, "Clear") }
-            },
-            singleLine = true,
-            supportingText = {
-                matches?.let { m ->
-                    Text(
-                        buildString {
-                            append("${formatFiles(m.count)} · ${formatSize(m.bytes)}")
-                            if (m.count > m.shown.size) append(" · showing the largest ${formatCount(m.shown.size)}")
-                        },
-                    )
+        // The sheet is composed afresh each time it opens, so the starting query is all it needs to take.
+        val field = rememberTextFieldState(query)
+        LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect(onQuery) }
+        val focus = LocalFocusManager.current
+        // The input field brings no container of its own: a search bar normally draws it.
+        Surface(
+            shape = SearchBarDefaults.inputFieldShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            SearchBarDefaults.InputField(
+                textFieldState = field,
+                searchBarState = rememberSearchBarState(),
+                onSearch = { focus.clearFocus() },
+                modifier = Modifier.fillMaxWidth().testTag("search"),
+                placeholder = { Text("Search files, e.g. *.mp4 or whatsapp", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { Icon(Icons.Filled.Search, null) },
+                trailingIcon = {
+                    if (field.text.isNotEmpty()) IconButton(onClick = { field.clearText() }) { Icon(Icons.Filled.Close, "Clear") }
+                },
+            )
+        }
+        Text(
+            matches?.let { m ->
+                buildString {
+                    append("${formatFiles(m.count)} · ${formatSize(m.bytes)}")
+                    if (m.count > m.shown.size) append(" · showing the largest ${formatCount(m.shown.size)}")
                 }
-            },
+            }.orEmpty(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 32.dp, vertical = 4.dp),
         )
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
             items(matches?.shown.orEmpty(), key = { System.identityHashCode(it) }) { f ->
                 val bg = if (f === selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .background(bg)
-                        .combinedClickable(onClick = { onSelect(f) }, onLongClick = { onLongPress(f) })
+                        .clickable { onPick(f) }
                         .padding(horizontal = 16.dp)
                         .height(60.dp),
                     verticalAlignment = Alignment.CenterVertically,

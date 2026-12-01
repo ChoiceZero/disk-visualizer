@@ -98,6 +98,7 @@ fun NodeSheet(
             } else {
                 Action(Icons.AutoMirrored.Filled.OpenInNew, "Open") { openFile(context, node) }
                 Action(Icons.Filled.Share, "Share") { shareFile(context, node) }
+                Action(Icons.Filled.ZoomIn, "Show in treemap") { onZoom(node); onDismiss() }
                 Action(Icons.Filled.AccountTree, "Show in tree") { onReveal(node); onDismiss() }
             }
             Action(Icons.Filled.ContentCopy, "Copy path") { copyPath(context, node) }
