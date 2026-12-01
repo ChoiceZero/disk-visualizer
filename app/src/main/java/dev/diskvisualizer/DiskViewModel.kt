@@ -39,7 +39,8 @@ class ActiveScan(val volume: Volume, val progress: ScanProgress, val startedAt: 
 /** A finished scan. */
 class ScanSession(val volume: Volume, val root: Node, val durationMs: Long)
 
-enum class Tab { Tree, Files, Types }
+/** The panels beside the treemap. Files is not one: it opens as a sheet over the results. */
+enum class Tab { Tree, Types }
 enum class TreeSort { Size, Name, Files, Modified }
 
 class DiskViewModel(app: Application) : AndroidViewModel(app) {
@@ -91,6 +92,8 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var treeSort by mutableStateOf(TreeSort.Size)
     var tab by mutableStateOf(Tab.Tree)
+    /** Whether the largest-files sheet is open. */
+    var filesOpen by mutableStateOf(false)
     var fileQuery by mutableStateOf("")
 
     /** A file type whose files the treemap shows in color while dimming the rest. */
@@ -129,6 +132,7 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
                 highlightExtension = null
                 fileQuery = ""
                 tab = Tab.Tree
+                filesOpen = false
                 treeVersion++
             } catch (_: CancellationException) {
                 if (session == null) showHome = true
@@ -182,7 +186,7 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
 
     fun showFilesOfType(extension: String) {
         fileQuery = if (extension.isEmpty()) "" else "*.$extension"
-        tab = Tab.Files
+        filesOpen = true
     }
 
     fun delete(node: Node) = edit(node, "Deleting ${node.name}…") {

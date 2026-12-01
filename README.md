@@ -19,15 +19,16 @@ on Android 12+).
 |---|---|
 | **Treemap** | Every file is a square whose area matches its size, colored by file type and shaded with cushions so nested folders stand out. Tap a tile to identify it, double-tap to zoom into its folder, long-press for actions. Breadcrumbs and Back zoom out |
 | **Tree** | The folder tree with sizes, share of the parent folder and file counts. Sort by size, name, file count or date. Selecting in the treemap expands and scrolls the tree to the item |
-| **Files** | Every file, largest first, with search: substrings (`whatsapp`), wildcards (`*.mp4`, `IMG_????.jpg`) and paths (`/DCIM/`) |
+| **Files** | A sheet with every file, largest first, with search: substrings (`whatsapp`), wildcards (`*.mp4`, `IMG_????.jpg`) and paths (`/DCIM/`) |
 | **Types** | Space used per file extension with its treemap color. Tap one to highlight its files in the treemap |
 | **Actions** | Open, share, copy path, rescan a folder, delete files and folders (totals update in place) |
 | **Export** | Save the whole scan as CSV (path, type, size, size on disk, modified, file and folder counts) |
 | **Volumes** | Internal storage, SD cards and USB drives, or any single folder |
 | **Updates** | About (in the ⋮ menu) checks GitHub for a newer release. Stable installs see releases; pre-release installs also see pre-releases |
 
-The layout adapts to the screen: treemap above the tabs in portrait, side by side in landscape and
-on tablets.
+A floating toolbar switches between Tree, Files and Types, with Rescan as its side button. The
+layout adapts to the screen: treemap above the panel in portrait, side by side in landscape and on
+tablets.
 
 ## Download
 
