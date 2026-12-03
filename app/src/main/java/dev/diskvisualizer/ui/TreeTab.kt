@@ -19,40 +19,58 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.diskvisualizer.ScanSession
 import dev.diskvisualizer.TreeSort
+import dev.diskvisualizer.analysis.FileQuery
+import dev.diskvisualizer.analysis.FolderSearch
 import dev.diskvisualizer.model.Node
 import dev.diskvisualizer.model.formatCount
 import dev.diskvisualizer.model.formatFiles
 import dev.diskvisualizer.model.formatFolders
 import dev.diskvisualizer.model.formatPercent
 import dev.diskvisualizer.model.formatSize
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private class TreeRow(val node: Node, val depth: Int)
 
@@ -63,17 +81,23 @@ private fun comparatorFor(sort: TreeSort): Comparator<Node> = when (sort) {
     TreeSort.Modified -> compareByDescending<Node> { it.modified }.thenBy { it.name }
 }
 
-private fun flatten(root: Node, expanded: Set<Node>, sort: TreeSort): List<TreeRow> {
+/**
+ * The rows of the tree. With a [search], open folders show only the items that lead to a match,
+ * until a match itself is opened: everything inside a match shows.
+ */
+private fun flatten(root: Node, expanded: Set<Node>, sort: TreeSort, search: FolderSearch?): List<TreeRow> {
     val out = ArrayList<TreeRow>()
     val cmp = comparatorFor(sort)
-    fun visit(n: Node, depth: Int) {
+    fun visit(n: Node, depth: Int, insideMatch: Boolean) {
         out += TreeRow(n, depth)
         if (n.isDirectory && n in expanded) {
-            val kids = if (sort == TreeSort.Size) n.children else n.children.sortedWith(cmp)
-            for (c in kids) visit(c, depth + 1)
+            val inside = insideMatch || (search != null && n in search.matches)
+            var kids = if (sort == TreeSort.Size) n.children else n.children.sortedWith(cmp)
+            if (search != null && !inside) kids = kids.filter { it in search.matches || it in search.containing }
+            for (c in kids) visit(c, depth + 1, inside)
         }
     }
-    visit(root, 0)
+    visit(root, 0, false)
     return out
 }
 
@@ -87,6 +111,8 @@ fun TreeTab(
     sort: TreeSort,
     selected: Node?,
     revealToken: Int,
+    query: String,
+    onQuery: (String) -> Unit,
     onSort: (TreeSort) -> Unit,
     onToggle: (Node) -> Unit,
     onSelect: (Node) -> Unit,
@@ -94,41 +120,126 @@ fun TreeTab(
     contentPadding: PaddingValues = PaddingValues(),
 ) {
     val root = session.root
-    val rows = remember(root, version, expanded, sort) { flatten(root, expanded, sort) }
+    // The field stays open while it holds a search, also when the panel comes back from Types.
+    var searchOpen by remember { mutableStateOf(query.isNotEmpty()) }
+    var focusField by remember { mutableStateOf(false) }
+    val search by produceState<FolderSearch?>(null, root, version, query) {
+        value = if (query.isBlank()) null else withContext(Dispatchers.Default) { FolderSearch.of(root, FileQuery(query)) }
+    }
+    // A search opens the folders that lead to its matches; the chevrons then open and close its own copy.
+    var searchExpanded by remember(search) { mutableStateOf(search?.containing.orEmpty()) }
+    val shownExpanded = if (search != null) searchExpanded else expanded
+    val rows = remember(root, version, shownExpanded, sort, search) { flatten(root, shownExpanded, sort, search) }
     val state = rememberLazyListState()
     LaunchedEffect(revealToken) {
         if (revealToken == 0) return@LaunchedEffect
         val idx = rows.indexOfFirst { it.node === selected }
         if (idx >= 0) state.animateScrollToItem((idx + 1 - 2).coerceAtLeast(0))
     }
-    LazyColumn(state = state, modifier = Modifier.testTag("tree"), contentPadding = contentPadding) {
-        item(key = "header") { TreeHeader(session, sort, onSort) }
-        itemsIndexed(rows, key = { _, r -> System.identityHashCode(r.node) }) { _, row ->
-            TreeRowItem(
-                row = row,
-                isExpanded = row.node in expanded,
-                isSelected = row.node === selected,
-                onToggle = { onToggle(row.node) },
-                onSelect = { onSelect(row.node) },
-                onLongPress = { onLongPress(row.node) },
+    LaunchedEffect(search) { if (search != null) state.scrollToItem(0) }
+    Column {
+        if (searchOpen) {
+            FolderSearchField(
+                query = query,
+                requestFocus = focusField,
+                onQuery = onQuery,
+                onClose = {
+                    onQuery("")
+                    searchOpen = false
+                },
             )
+        }
+        LazyColumn(state = state, modifier = Modifier.testTag("tree"), contentPadding = contentPadding) {
+            item(key = "header") {
+                TreeHeader(
+                    session = session,
+                    search = search,
+                    sort = sort,
+                    onSort = onSort,
+                    onSearch = if (searchOpen) null else ({ searchOpen = true; focusField = true }),
+                )
+            }
+            if (search?.isEmpty == true) return@LazyColumn
+            itemsIndexed(rows, key = { _, r -> System.identityHashCode(r.node) }) { _, row ->
+                TreeRowItem(
+                    row = row,
+                    isExpanded = row.node in shownExpanded,
+                    isSelected = row.node === selected,
+                    isMatch = search?.matches?.contains(row.node) == true,
+                    onToggle = {
+                        val n = row.node
+                        if (search != null) {
+                            searchExpanded = if (n in searchExpanded) searchExpanded - n else searchExpanded + n
+                        } else {
+                            onToggle(n)
+                        }
+                    },
+                    onSelect = { onSelect(row.node) },
+                    onLongPress = { onLongPress(row.node) },
+                )
+            }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TreeHeader(session: ScanSession, sort: TreeSort, onSort: (TreeSort) -> Unit) {
+private fun FolderSearchField(query: String, requestFocus: Boolean, onQuery: (String) -> Unit, onClose: () -> Unit) {
+    val field = rememberTextFieldState(query)
+    LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect(onQuery) }
+    val focus = LocalFocusManager.current
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (requestFocus) requester.requestFocus() }
+    // The input field brings no container of its own: a search bar normally draws it.
+    Surface(
+        shape = SearchBarDefaults.inputFieldShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp),
+    ) {
+        SearchBarDefaults.InputField(
+            textFieldState = field,
+            searchBarState = rememberSearchBarState(),
+            onSearch = { focus.clearFocus() },
+            modifier = Modifier.fillMaxWidth().focusRequester(requester).testTag("folderSearch"),
+            placeholder = { Text("Search folders, e.g. camera or cache*", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingIcon = { Icon(Icons.Filled.Search, null) },
+            trailingIcon = {
+                IconButton(onClick = {
+                    field.clearText()
+                    focus.clearFocus()
+                    onClose()
+                }) { Icon(Icons.Filled.Close, "Close search") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun TreeHeader(
+    session: ScanSession,
+    search: FolderSearch?,
+    sort: TreeSort,
+    onSort: (TreeSort) -> Unit,
+    onSearch: (() -> Unit)?,
+) {
     val v = session.volume
     val root = session.root
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {
         val hidden = v.usedBytes - root.allocated
         val wholeVolume = v.isWholeVolume && v.totalBytes > 0
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "${formatSize(root.size)} in ${formatFiles(root.fileCount)}, ${formatFolders(root.folderCount)}",
+                when {
+                    search == null -> "${formatSize(root.size)} in ${formatFiles(root.fileCount)}, ${formatFolders(root.folderCount)}"
+                    search.isEmpty -> "No folders match"
+                    else -> formatFolders(search.matches.size) + if (search.matches.size == 1) " matches" else " match"
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
+            if (onSearch != null) {
+                IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, "Search folders") }
+            }
             var open by remember { mutableStateOf(false) }
             Box {
                 TextButton(onClick = { open = true }) {
@@ -146,7 +257,7 @@ private fun TreeHeader(session: ScanSession, sort: TreeSort, onSort: (TreeSort) 
                 }
             }
         }
-        if (wholeVolume && hidden > 0 && v.path.startsWith("/storage")) {
+        if (search == null && wholeVolume && hidden > 0 && v.path.startsWith("/storage")) {
             Text(
                 "${formatSize(v.freeBytes)} free · ${formatSize(hidden)} used by the system and app data that can't be read",
                 style = MaterialTheme.typography.bodySmall,
@@ -162,6 +273,7 @@ private fun TreeRowItem(
     row: TreeRow,
     isExpanded: Boolean,
     isSelected: Boolean,
+    isMatch: Boolean,
     onToggle: () -> Unit,
     onSelect: () -> Unit,
     onLongPress: () -> Unit,
@@ -199,6 +311,8 @@ private fun TreeRowItem(
             Text(
                 if (n.parent == null) n.path else n.name,
                 style = MaterialTheme.typography.bodyLarge,
+                color = if (isMatch) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                fontWeight = if (isMatch) FontWeight.SemiBold else null,
                 maxLines = 1,
                 overflow = TextOverflow.MiddleEllipsis,
             )
