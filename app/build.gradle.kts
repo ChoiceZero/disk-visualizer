@@ -3,6 +3,10 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+// There is no debug-key fallback for releases: an APK signed with another key can't be updated by a
+// published release (INSTALL_FAILED_UPDATE_INCOMPATIBLE), so packaging a release without it fails.
+val keystorePath: String? = providers.environmentVariable("ANDROID_KEYSTORE_PATH").orNull
+
 android {
     namespace = "dev.diskvisualizer"
     compileSdk {
@@ -21,8 +25,6 @@ android {
     }
 
     // Release signing comes from the environment (CI decodes the permanent key from secrets).
-    // Without it, local release builds fall back to the debug key; CI refuses that.
-    val keystorePath = providers.environmentVariable("ANDROID_KEYSTORE_PATH").orNull
     signingConfigs {
         if (keystorePath != null) {
             create("release") {
@@ -38,7 +40,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -58,6 +60,17 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+if (keystorePath == null) {
+    tasks.matching { it.name == "packageRelease" }.configureEach {
+        doFirst {
+            throw GradleException(
+                "Release builds must be signed with the permanent release key: set ANDROID_KEYSTORE_PATH, " +
+                    "ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD. Use a debug build otherwise.",
+            )
+        }
     }
 }
 

@@ -82,9 +82,11 @@ and tree edits:
 ./gradlew :app:testDebugUnitTest
 ```
 
-A local release build falls back to the debug signing key:
+A local release build needs the permanent release key. There is no debug-key fallback, because a
+release APK signed with another key can't be updated by the published releases:
 
 ```sh
+export ANDROID_KEYSTORE_PATH=/path/to/release.jks ANDROID_KEYSTORE_PASSWORD=… ANDROID_KEY_ALIAS=… ANDROID_KEY_PASSWORD=…
 ./gradlew :app:assembleRelease -PappVersionName=0.0.0 -PappVersionCode=1
 ```
 
