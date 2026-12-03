@@ -6,19 +6,17 @@ import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
-import android.os.RemoteException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.diskvisualizer.BuildConfig
-import dev.diskvisualizer.scan.AndroidLister
-import dev.diskvisualizer.scan.DirectoryLister
 import dev.diskvisualizer.scan.Entry
 import dev.diskvisualizer.scan.EntryStream
+import dev.diskvisualizer.scan.FileAccess
+import dev.diskvisualizer.scan.LocalFiles
 import rikka.shizuku.Shizuku
 import java.io.BufferedInputStream
 import java.io.DataInputStream
-import java.io.IOException
 
 enum class ShizukuState {
     /** Shizuku is not installed or not running. */
@@ -45,10 +43,18 @@ class ShizukuAccess(context: Context) {
     var state by mutableStateOf(ShizukuState.Unavailable)
         private set
 
-    /** Lists through Shizuku while it is connected, otherwise null. */
+    /** Reads and deletes through Shizuku while it is connected, otherwise null. */
     @Volatile
-    var lister: DirectoryLister? = null
+    var files: FileAccess? = null
         private set
+
+    /** True when Shizuku runs as root, which can read all of /data, not just what the shell can. */
+    val isRoot: Boolean
+        get() = try {
+            Shizuku.getUid() == 0
+        } catch (_: Exception) {
+            false
+        }
 
     private var bound = false
 
@@ -61,12 +67,12 @@ class ShizukuAccess(context: Context) {
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             if (binder == null || !binder.pingBinder()) return
-            lister = ShizukuLister(IListService.Stub.asInterface(binder))
+            files = ShizukuFiles(IListService.Stub.asInterface(binder))
             update()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
-            lister = null
+            files = null
             bound = false
             update()
         }
@@ -74,7 +80,7 @@ class ShizukuAccess(context: Context) {
 
     private val onBinderReceived = Shizuku.OnBinderReceivedListener { update() }
     private val onBinderDead = Shizuku.OnBinderDeadListener {
-        lister = null
+        files = null
         bound = false
         update()
     }
@@ -95,7 +101,7 @@ class ShizukuAccess(context: Context) {
                     bound = true
                     Shizuku.bindUserService(args, connection)
                 }
-                if (lister != null) ShizukuState.Ready else ShizukuState.Connecting
+                if (files != null) ShizukuState.Ready else ShizukuState.Connecting
             }
             Shizuku.shouldShowRequestPermissionRationale() -> ShizukuState.Denied
             else -> ShizukuState.NeedsPermission
@@ -112,7 +118,7 @@ class ShizukuAccess(context: Context) {
         Shizuku.removeRequestPermissionResultListener(onPermissionResult)
         if (bound && Shizuku.pingBinder()) Shizuku.unbindUserService(args, connection, true)
         bound = false
-        lister = null
+        files = null
     }
 
     private companion object {
@@ -120,16 +126,29 @@ class ShizukuAccess(context: Context) {
     }
 }
 
-/** Lists through the Shizuku list service; falls back to the app's own access if Shizuku goes away. */
-private class ShizukuLister(private val service: IListService) : DirectoryLister {
-    private val fallback = AndroidLister()
+/**
+ * Works through the Shizuku list service; falls back to the app's own access if Shizuku goes away
+ * or a call fails.
+ */
+private class ShizukuFiles(private val service: IListService) : FileAccess {
+    private val fallback = LocalFiles()
 
     override fun list(path: String): List<Entry>? = try {
         val pipe = service.list(path)
         DataInputStream(BufferedInputStream(ParcelFileDescriptor.AutoCloseInputStream(pipe))).use(EntryStream::read)
-    } catch (_: RemoteException) {
+    } catch (_: Exception) {
         fallback.list(path)
-    } catch (_: IOException) {
-        fallback.list(path)
+    }
+
+    override fun modified(path: String): Long? = try {
+        service.modified(path).takeIf { it >= 0 }
+    } catch (_: Exception) {
+        fallback.modified(path)
+    }
+
+    override fun delete(path: String): Boolean = try {
+        service.delete(path)
+    } catch (_: Exception) {
+        fallback.delete(path)
     }
 }

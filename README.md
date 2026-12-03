@@ -52,6 +52,12 @@ To scan them too, run [Shizuku](https://shizuku.rikka.app/) and tap **Allow** on
 of the home screen. Scans then go through a small service that Shizuku starts as the shell user,
 which can read those folders. If Shizuku stops, scans fall back to the app's own access.
 
+With Shizuku connected the home screen also lists **Through Shizuku** shortcuts: `Android/data` and
+`Android/obb` of every volume, the system partitions (`/system`, `/vendor`, `/product`, …), the
+shell's `/data/local/tmp`, and all of `/data` when Shizuku runs as root. Only folders that turn out
+to be readable on your device are shown. **Scan a folder** can open these folders too, and
+rescanning or deleting inside them goes through Shizuku as well.
+
 Scans, statistics and exports all stay on the device. The app goes online only when you tap
 **Check for updates** on the About screen, to read the release list from GitHub.
 

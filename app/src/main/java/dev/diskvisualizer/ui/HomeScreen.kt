@@ -47,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,9 +60,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.diskvisualizer.model.formatSize
+import dev.diskvisualizer.scan.Entry
 import dev.diskvisualizer.scan.Volume
 import dev.diskvisualizer.scan.Volumes
 import dev.diskvisualizer.shizuku.ShizukuState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,6 +75,8 @@ fun HomeScreen(
     hasPermission: Boolean,
     hasResults: Boolean,
     shizuku: ShizukuState,
+    shizukuFolders: List<Volume>,
+    listFolder: (String) -> List<Entry>?,
     onRequestPermission: () -> Unit,
     onRequestShizuku: () -> Unit,
     onScan: (Volume) -> Unit,
@@ -148,6 +154,19 @@ fun HomeScreen(
             // Before Android 11 the storage permission already covers Android/data and Android/obb.
             if (Build.VERSION.SDK_INT >= 30) {
                 item { ShizukuCard(shizuku, onRequestShizuku) }
+                if (shizuku == ShizukuState.Ready && shizukuFolders.isNotEmpty()) {
+                    item {
+                        Text(
+                            "Through Shizuku",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 8.dp, start = 4.dp),
+                        )
+                    }
+                    items(shizukuFolders, key = { "shizuku:" + it.path }) { f ->
+                        FolderCard(f, onScan = { onScan(f) })
+                    }
+                }
             }
         }
     }
@@ -155,6 +174,9 @@ fun HomeScreen(
         val start = volumes.firstOrNull()?.path ?: "/storage/emulated/0"
         FolderPickerDialog(
             start = start,
+            // With Shizuku the picker may leave the volume too: system partitions are readable.
+            canLeaveStart = shizuku == ShizukuState.Ready,
+            list = listFolder,
             onDismiss = { picking = false },
             onPick = { dir ->
                 picking = false
@@ -224,6 +246,20 @@ private fun ShizukuCard(state: ShizukuState, onRequest: () -> Unit) {
 }
 
 @Composable
+private fun FolderCard(folder: Volume, onScan: () -> Unit) {
+    OutlinedCard(onClick = onScan, modifier = Modifier.fillMaxWidth().testTag("shizuku-folder")) {
+        ListItem(
+            headlineContent = { Text(folder.label) },
+            supportingContent = {
+                Text(folder.path, maxLines = 1, overflow = TextOverflow.StartEllipsis)
+            },
+            leadingContent = { Icon(Icons.Filled.Folder, null, tint = MaterialTheme.colorScheme.primary) },
+            trailingContent = { TextButton(onClick = onScan) { Text("Scan") } },
+        )
+    }
+}
+
+@Composable
 private fun VolumeCard(v: Volume, enabled: Boolean, onScan: () -> Unit) {
     Card(onClick = onScan, enabled = enabled, modifier = Modifier.fillMaxWidth().testTag("volume")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -262,11 +298,27 @@ private fun VolumeCard(v: Volume, enabled: Boolean, onScan: () -> Unit) {
 }
 
 @Composable
-private fun FolderPickerDialog(start: String, onDismiss: () -> Unit, onPick: (File) -> Unit) {
+private fun FolderPickerDialog(
+    start: String,
+    canLeaveStart: Boolean,
+    list: (String) -> List<Entry>?,
+    onDismiss: () -> Unit,
+    onPick: (File) -> Unit,
+) {
     var dir by remember { mutableStateOf(File(start)) }
-    val subdirs = remember(dir) {
-        dir.listFiles()?.filter { it.isDirectory }?.sortedBy { it.name.lowercase() }.orEmpty()
+
+    // Listed through the Shizuku-aware lister, off the main thread: Android/data is readable that way.
+    // Null while loading.
+    var listing by remember { mutableStateOf<Pair<List<File>, Boolean>?>(null) }
+    LaunchedEffect(dir) {
+        listing = null
+        listing = withContext(Dispatchers.IO) {
+            val entries = list(dir.path)
+            val folders = entries.orEmpty().filter { it.isDirectory }.map { File(dir, it.name) }
+            folders.sortedBy { it.name.lowercase() } to (entries != null)
+        }
     }
+    val subdirs = listing?.first.orEmpty()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Choose a folder") },
@@ -283,7 +335,7 @@ private fun FolderPickerDialog(start: String, onDismiss: () -> Unit, onPick: (Fi
                 HorizontalDivider()
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     val parent = dir.parentFile
-                    if (parent != null && dir.path != start) {
+                    if (parent != null && (canLeaveStart || dir.path != start)) {
                         item {
                             ListItem(
                                 headlineContent = { Text("..") },
@@ -299,10 +351,10 @@ private fun FolderPickerDialog(start: String, onDismiss: () -> Unit, onPick: (Fi
                             modifier = Modifier.clickable { dir = d },
                         )
                     }
-                    if (subdirs.isEmpty()) {
+                    if (listing != null && subdirs.isEmpty()) {
                         item {
                             Text(
-                                "No subfolders",
+                                if (listing?.second == true) "No subfolders" else "This folder can't be read",
                                 Modifier.padding(16.dp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
