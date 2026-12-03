@@ -95,6 +95,8 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
     /** Whether the largest-files sheet is open. */
     var filesOpen by mutableStateOf(false)
     var fileQuery by mutableStateOf("")
+    /** The folder search of the tree panel; empty shows the whole tree. */
+    var treeQuery by mutableStateOf("")
 
     /** A file type whose files the treemap shows in color while dimming the rest. */
     var highlightExtension by mutableStateOf<String?>(null)
@@ -131,6 +133,7 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
                 expanded = setOf(root)
                 highlightExtension = null
                 fileQuery = ""
+                treeQuery = ""
                 tab = Tab.Tree
                 filesOpen = false
                 treeVersion++

@@ -18,7 +18,7 @@ on Android 12+).
 | Feature | |
 |---|---|
 | **Treemap** | Every file is a square whose area matches its size, colored by file type and shaded with cushions so nested folders stand out. Tap a tile to identify it, double-tap to zoom into its folder, long-press for actions. Breadcrumbs and Back zoom out |
-| **Tree** | The folder tree with sizes, share of the parent folder and file counts. Sort by size, name, file count or date. Selecting in the treemap expands and scrolls the tree to the item |
+| **Tree** | The folder tree with sizes, share of the parent folder and file counts. Sort by size, name, file count or date. Search finds folders by name (`cache`, `*backup*`, `/DCIM/`) and opens the tree down to them. Selecting in the treemap expands and scrolls the tree to the item |
 | **Files** | A sheet with every file, largest first, with search: substrings (`whatsapp`), wildcards (`*.mp4`, `IMG_????.jpg`) and paths (`/DCIM/`) |
 | **Types** | Space used per file extension with its treemap color. Tap one to highlight its files in the treemap |
 | **Actions** | Open, share, copy path, rescan a folder, delete files and folders (totals update in place) |

@@ -163,6 +163,8 @@ fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () ->
                                 sort = vm.treeSort,
                                 selected = vm.selected,
                                 revealToken = vm.revealToken,
+                                query = vm.treeQuery,
+                                onQuery = { vm.treeQuery = it },
                                 onSort = { vm.treeSort = it },
                                 onToggle = vm::toggleExpanded,
                                 onSelect = { vm.select(it) },
