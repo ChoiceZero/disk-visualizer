@@ -14,23 +14,26 @@ import dev.diskvisualizer.analysis.spliceNode
 import dev.diskvisualizer.analysis.writeCsv
 import dev.diskvisualizer.model.Node
 import dev.diskvisualizer.model.formatCount
-import dev.diskvisualizer.scan.AndroidLister
+import dev.diskvisualizer.scan.FileAccess
+import dev.diskvisualizer.scan.LocalFiles
 import dev.diskvisualizer.scan.ScanProgress
 import dev.diskvisualizer.scan.Scanner
 import dev.diskvisualizer.scan.Volume
 import dev.diskvisualizer.scan.Volumes
 import dev.diskvisualizer.shizuku.ShizukuAccess
+import dev.diskvisualizer.shizuku.ShizukuState
 import dev.diskvisualizer.update.UpdateState
 import dev.diskvisualizer.update.checkForUpdate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.CancellationException
 
 /** A scan that is running. */
@@ -47,8 +50,11 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
     val settings = Settings(app)
     val shizuku = ShizukuAccess(app)
 
-    // Through Shizuku when it is connected, so Android/data and Android/obb are measured too.
-    private val scanner get() = Scanner(shizuku.lister ?: AndroidLister())
+    private val localFiles = LocalFiles()
+
+    /** Through Shizuku when it is connected, so Android/data and Android/obb can be read and edited too. */
+    val files: FileAccess get() = shizuku.files ?: localFiles
+    private val scanner get() = Scanner(files)
     private val editLock = Mutex()
     private var scanJob: Job? = null
 
@@ -106,8 +112,31 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
 
+    /** Folders only Shizuku can read (Android/data, system partitions…) that exist and are readable here. */
+    var shizukuFolders by mutableStateOf<List<Volume>>(emptyList())
+        private set
+
     fun refreshVolumes() {
         volumes = Volumes.list(getApplication())
+    }
+
+    /** Looks for the folders Shizuku can read; clears them while it isn't connected. */
+    fun refreshShizukuFolders() {
+        val access = shizuku.files
+        if (access == null) {
+            shizukuFolders = emptyList()
+            return
+        }
+        val candidates = Volumes.privilegedFolders(volumes, shizuku.isRoot)
+        viewModelScope.launch {
+            shizukuFolders = withContext(Dispatchers.IO) { candidates.filter { access.list(it.path) != null } }
+        }
+    }
+
+    /** A scan that starts right after launch should not miss Shizuku because it is still connecting. */
+    private suspend fun awaitShizuku() {
+        if (shizuku.state != ShizukuState.Connecting) return
+        withTimeoutOrNull(3_000) { while (shizuku.state == ShizukuState.Connecting) delay(50) }
     }
 
     override fun onCleared() {
@@ -122,8 +151,9 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
         showHome = false
         scanJob = viewModelScope.launch {
             try {
+                awaitShizuku()
                 val (root, result) = withContext(Dispatchers.Default) {
-                    val root = scanner.scan(volume.path, progress, modified = File(volume.path).lastModified())
+                    val root = scanner.scan(volume.path, progress, modified = files.modified(volume.path) ?: 0)
                     root to Analysis.of(root)
                 }
                 session = ScanSession(volume, root, SystemClock.elapsedRealtime() - started)
@@ -137,6 +167,7 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
                 tab = Tab.Tree
                 filesOpen = false
                 treeVersion++
+                hiddenFoldersNotice(root)?.let { _messages.send(it) }
             } catch (_: CancellationException) {
                 if (session == null) showHome = true
             } finally {
@@ -193,9 +224,7 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun delete(node: Node) = edit(node, "Deleting ${node.name}…") {
-        val file = File(node.path)
-        file.deleteRecursively()
-        if (file.exists()) {
+        if (!files.delete(node.path)) {
             val replacement = if (node.isDirectory) rescan(node) else null
             spliceNode(node, replacement ?: node)
             "Some items in ${node.name} could not be deleted"
@@ -211,14 +240,24 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         edit(node, "Rescanning ${node.name}…") {
-            val file = File(node.path)
-            spliceNode(node, if (file.exists()) rescan(node) else null)
+            spliceNode(node, if (files.modified(node.path) != null) rescan(node) else null)
             "Rescanned ${node.name}"
         }
     }
 
     private fun rescan(node: Node): Node =
-        scanner.scan(node.path, name = node.name, parent = node.parent, modified = File(node.path).lastModified())
+        scanner.scan(node.path, name = node.name, parent = node.parent, modified = files.modified(node.path) ?: 0)
+
+    /** Says so when Shizuku is connected but this device still hides Android/data or Android/obb from it. */
+    private fun hiddenFoldersNotice(root: Node): String? {
+        if (shizuku.files == null) return null
+        val android = root.children.firstOrNull { it.isDirectory && it.name == "Android" } ?: return null
+        val blocked = listOf("data", "obb").filter { name ->
+            android.children.firstOrNull { it.isDirectory && it.name == name }?.unreadable == true
+        }
+        if (blocked.isEmpty()) return null
+        return "Shizuku couldn't read " + blocked.joinToString(" or ") { "Android/$it" } + " on this device"
+    }
 
     private fun edit(node: Node, label: String, work: () -> String) {
         val parent = node.parent ?: return

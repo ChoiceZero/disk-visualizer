@@ -1,7 +1,7 @@
 package dev.diskvisualizer.shizuku
 
 import android.os.ParcelFileDescriptor
-import dev.diskvisualizer.scan.AndroidLister
+import dev.diskvisualizer.scan.LocalFiles
 import dev.diskvisualizer.scan.EntryStream
 import java.io.BufferedOutputStream
 import java.io.DataOutputStream
@@ -10,11 +10,11 @@ import java.util.concurrent.Executors
 import kotlin.system.exitProcess
 
 /**
- * Lists folders on behalf of the app. Shizuku starts it in its own process as the shell user, which
+ * Lists and deletes on behalf of the app. Shizuku starts it in its own process as the shell user, which
  * can read Android/data and Android/obb; the app can't since Android 11, even with All files access.
  */
 class ListService : IListService.Stub() {
-    private val lister = AndroidLister()
+    private val files = LocalFiles()
 
     // A pipe holds only 64 KB, so each listing is written on its own thread while the app reads it.
     private val writers = Executors.newCachedThreadPool { r -> Thread(r, "list-writer").apply { isDaemon = true } }
@@ -24,7 +24,7 @@ class ListService : IListService.Stub() {
     }
 
     override fun list(path: String): ParcelFileDescriptor {
-        val entries = lister.list(path)
+        val entries = files.list(path)
         val (read, write) = ParcelFileDescriptor.createPipe()
         writers.execute {
             try {
@@ -37,4 +37,8 @@ class ListService : IListService.Stub() {
         }
         return read
     }
+
+    override fun modified(path: String): Long = files.modified(path) ?: -1
+
+    override fun delete(path: String): Boolean = files.delete(path)
 }

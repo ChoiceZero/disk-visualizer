@@ -38,12 +38,50 @@ object Volumes {
         return found.values.toList()
     }
 
-    /** Builds a [Volume] for any folder, using the numbers of the file system it lives on. */
-    fun statVolume(label: String, dir: File, removable: Boolean, isWholeVolume: Boolean = true): Volume? = try {
-        val fs = StatFs(dir.path)
-        Volume(label, dir.path, fs.totalBytes, fs.availableBytes, removable, isWholeVolume)
-    } catch (_: IllegalArgumentException) {
-        null
+    /**
+     * Builds a [Volume] for any folder, using the numbers of the file system it lives on. Folders the
+     * app can't stat itself (Android/data) borrow the numbers of the nearest parent it can.
+     */
+    fun statVolume(label: String, dir: File, removable: Boolean, isWholeVolume: Boolean = true): Volume? {
+        var d: File? = dir
+        while (d != null) {
+            try {
+                val fs = StatFs(d.path)
+                return Volume(label, dir.path, fs.totalBytes, fs.availableBytes, removable, isWholeVolume)
+            } catch (_: IllegalArgumentException) {
+                d = d.parentFile
+            }
+        }
+        return null
+    }
+
+    /**
+     * Folders that only Shizuku can read: Android/data and Android/obb of every volume, the system
+     * partitions and the shell's scratch folder, and all of /data when Shizuku runs as root. Whether
+     * they are readable here is for the caller to check.
+     */
+    fun privilegedFolders(volumes: List<Volume>, root: Boolean): List<Volume> {
+        val out = ArrayList<Volume>()
+        val many = volumes.size > 1
+        for (v in volumes) {
+            for (name in listOf("data", "obb")) {
+                val label = if (many) "Android/$name · ${v.label}" else "Android/$name"
+                statVolume(label, File(v.path, "Android/$name"), v.removable, isWholeVolume = false)?.let(out::add)
+            }
+        }
+        val system = buildList {
+            if (root) add("Data (root)" to "/data")
+            add("System" to "/system")
+            add("Vendor" to "/vendor")
+            add("Product" to "/product")
+            add("System extensions" to "/system_ext")
+            add("ODM" to "/odm")
+            add("Shell temporary files" to "/data/local/tmp")
+        }
+        for ((label, path) in system) {
+            statVolume(label, File(path), removable = false, isWholeVolume = false)?.let(out::add)
+        }
+        return out
     }
 
     private fun volumeDir(context: Context, v: android.os.storage.StorageVolume): File? {

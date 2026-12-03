@@ -16,6 +16,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +70,7 @@ private fun App(vm: DiskViewModel) {
         vm.shizuku.update()
         onPauseOrDispose {}
     }
+    LaunchedEffect(vm.shizuku.state, vm.volumes) { vm.refreshShizukuFolders() }
     val legacyRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         permitted = hasStorageAccess(context)
     }
@@ -90,6 +92,8 @@ private fun App(vm: DiskViewModel) {
             hasPermission = permitted,
             hasResults = vm.session != null,
             shizuku = vm.shizuku.state,
+            shizukuFolders = vm.shizukuFolders,
+            listFolder = { vm.files.list(it) },
             onRequestShizuku = vm.shizuku::requestPermission,
             onRequestPermission = {
                 if (Build.VERSION.SDK_INT >= 30) {
