@@ -153,7 +153,11 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 awaitShizuku()
                 val (root, result) = withContext(Dispatchers.Default) {
-                    val root = scanner.scan(volume.path, progress, modified = files.modified(volume.path) ?: 0)
+                    val root = if (volume.parts.isNotEmpty()) {
+                        scanner.scanAll(volume.parts, progress) { files.modified(it) ?: 0 }
+                    } else {
+                        scanner.scan(volume.path, progress, modified = files.modified(volume.path) ?: 0)
+                    }
                     root to Analysis.of(root)
                 }
                 session = ScanSession(volume, root, SystemClock.elapsedRealtime() - started)

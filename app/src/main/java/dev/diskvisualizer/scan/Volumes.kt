@@ -16,6 +16,8 @@ data class Volume(
     val removable: Boolean,
     /** False for a single folder: the space numbers then describe the volume it lives on. */
     val isWholeVolume: Boolean = true,
+    /** For a combined scan: the folders measured side by side under one root at [path]. */
+    val parts: List<String> = emptyList(),
 ) {
     val usedBytes get() = totalBytes - freeBytes
 }
@@ -82,6 +84,30 @@ object Volumes {
             statVolume(label, File(path), removable = false, isWholeVolume = false)?.let(out::add)
         }
         return out
+    }
+
+    /**
+     * One scan of every volume and every Shizuku folder together. Folders inside another one
+     * (Android/data inside its volume, /data/local/tmp inside /data) are measured once, by the outer one.
+     */
+    fun everything(folders: List<Volume>): Volume {
+        val parts = outermost(folders.map { it.path })
+        val wholes = folders.filter { it.isWholeVolume && it.path in parts }
+        return Volume(
+            label = "Everything",
+            path = "/",
+            totalBytes = wholes.sumOf { it.totalBytes },
+            freeBytes = wholes.sumOf { it.freeBytes },
+            removable = false,
+            isWholeVolume = false,
+            parts = parts,
+        )
+    }
+
+    /** [paths] without duplicates and without those inside another of them, in their order. */
+    fun outermost(paths: List<String>): List<String> {
+        val clean = paths.map { it.trimEnd('/').ifEmpty { "/" } }.distinct()
+        return clean.filter { p -> clean.none { q -> q != p && (q == "/" || p.startsWith("$q/")) } }
     }
 
     private fun volumeDir(context: Context, v: android.os.storage.StorageVolume): File? {

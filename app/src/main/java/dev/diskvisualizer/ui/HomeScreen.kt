@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Folder
@@ -137,6 +138,27 @@ fun HomeScreen(
             }
             items(volumes, key = { it.path }) { v ->
                 VolumeCard(v, enabled = hasPermission, onScan = { onScan(v) })
+            }
+            // Every volume and Shizuku folder in one tree and treemap.
+            if (volumes.size + shizukuFolders.size > 1) {
+                item {
+                    OutlinedCard(
+                        onClick = { onScan(Volumes.everything(volumes + shizukuFolders)) },
+                        enabled = hasPermission,
+                        modifier = Modifier.fillMaxWidth().testTag("scan-everything"),
+                    ) {
+                        ListItem(
+                            headlineContent = { Text("Scan everything") },
+                            supportingContent = {
+                                Text(
+                                    if (shizukuFolders.isEmpty()) "All storage volumes in one scan"
+                                    else "All storage volumes and Shizuku folders in one scan",
+                                )
+                            },
+                            leadingContent = { Icon(Icons.Filled.AccountTree, null) },
+                        )
+                    }
+                }
             }
             item {
                 OutlinedCard(
