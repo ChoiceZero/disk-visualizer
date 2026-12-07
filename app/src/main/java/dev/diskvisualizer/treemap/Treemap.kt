@@ -19,6 +19,8 @@ class Tile(
     val children: Array<Tile>?,
     val groupedCount: Int = 0,
     val groupedSize: Long = 0,
+    /** For a framed folder: the area inside its frame, where its children are laid out. */
+    val content: Box? = null,
 ) {
     /** The node a tap on this tile selects. */
     val target: Node get() = node ?: owner
@@ -61,18 +63,28 @@ class TreemapLayout(val root: Node, val width: Int, val height: Int, val top: Ti
         /** Items smaller than this many square pixels are grouped into one tile per folder. */
         const val MIN_AREA = 6f
 
-        fun build(root: Node, width: Int, height: Int): TreemapLayout {
+        /**
+         * Lays out [root]. With a [frame] above zero, each main folder of the view (the folders
+         * directly in [root]) keeps a gutter that wide on every side for a border, and its contents
+         * are laid out inside it.
+         */
+        fun build(root: Node, width: Int, height: Int, frame: Float = 0f): TreemapLayout {
             if (width <= 0 || height <= 0 || root.size <= 0) return TreemapLayout(root, width, height, null)
-            val top = layout(root, root, Box(0f, 0f, width.toFloat(), height.toFloat()), 0)
+            val top = layout(root, root, Box(0f, 0f, width.toFloat(), height.toFloat()), 0, frame)
             return TreemapLayout(root, width, height, top)
         }
 
-        private fun layout(node: Node, owner: Node, box: Box, depth: Int): Tile {
+        /** Folders smaller than this many frame widths on a side are left unframed. */
+        const val MIN_FRAMED_SIDE = 6f
+
+        private fun layout(node: Node, owner: Node, box: Box, depth: Int, frame: Float): Tile {
             val kids = node.children
             if (!node.isDirectory || kids.isEmpty() || box.w < 2f || box.h < 2f || node.size <= 0) {
                 return Tile(node, owner, box, depth, null)
             }
-            val area = box.w * box.h
+            val framed = depth == 1 && frame > 0f && box.w >= frame * MIN_FRAMED_SIDE && box.h >= frame * MIN_FRAMED_SIDE
+            val inner = if (framed) Box(box.x + frame, box.y + frame, box.w - 2 * frame, box.h - 2 * frame) else box
+            val area = inner.w * inner.h
             val total = node.size.toDouble()
             val shown = ArrayList<Node>()
             var restSize = 0L
@@ -92,18 +104,18 @@ class TreemapLayout(val root: Node, val width: Int, val height: Int, val top: Ti
             // The grouped remainder is not necessarily the smallest weight; keep the order sorted.
             val order = weights.indices.sortedByDescending { weights[it] }
             val sorted = LongArray(weights.size) { weights[order[it]] }
-            val boxes = squarify(sorted, box)
+            val boxes = squarify(sorted, inner)
             val tiles = arrayOfNulls<Tile>(weights.size)
             for ((pos, idx) in order.withIndex()) {
                 val b = boxes[pos]
                 tiles[pos] = if (idx < shown.size) {
-                    layout(shown[idx], node, b, depth + 1)
+                    layout(shown[idx], node, b, depth + 1, frame)
                 } else {
                     Tile(null, node, b, depth + 1, null, restCount, restSize)
                 }
             }
             @Suppress("UNCHECKED_CAST")
-            return Tile(node, owner, box, depth, tiles as Array<Tile>)
+            return Tile(node, owner, box, depth, tiles as Array<Tile>, content = if (framed) inner else null)
         }
     }
 }

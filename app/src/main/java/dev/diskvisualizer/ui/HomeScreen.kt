@@ -158,6 +158,7 @@ fun HomeScreen(
                             enabled = hasPermission,
                             shapes = ListItemDefaults.segmentedShapes(0, count),
                             colors = groupColors(),
+                            verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.testTag("scan-everything"),
                             leadingContent = { ShapedIcon(Icons.Filled.AccountTree, shape = MaterialShapes.Sunny) },
                             supportingContent = {
@@ -174,6 +175,7 @@ fun HomeScreen(
                         enabled = hasPermission,
                         shapes = ListItemDefaults.segmentedShapes(first, count),
                         colors = groupColors(),
+                        verticalAlignment = Alignment.CenterVertically,
                         leadingContent = { ShapedIcon(Icons.Filled.FolderOpen, shape = MaterialShapes.Clover4Leaf) },
                         supportingContent = { Text("Measure a single folder instead of a whole volume") },
                         trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
@@ -190,6 +192,7 @@ fun HomeScreen(
                                 onClick = { onScan(f) },
                                 shapes = ListItemDefaults.segmentedShapes(i, shizukuFolders.size),
                                 colors = groupColors(),
+                                verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.testTag("shizuku-folder"),
                                 leadingContent = {
                                     ShapedIcon(
@@ -280,6 +283,7 @@ private fun ShizukuItem(state: ShizukuState, onRequest: () -> Unit, shapes: List
         onClick = { if (state == ShizukuState.NeedsPermission) onRequest() },
         shapes = shapes,
         colors = groupColors(),
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.testTag("shizuku"),
         leadingContent = {
             ShapedIcon(

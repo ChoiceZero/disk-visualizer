@@ -59,10 +59,11 @@ object Volumes {
 
     /**
      * Folders that only Shizuku can read: Android/data and Android/obb of every volume, the system
-     * partitions and the shell's scratch folder, and all of /data when Shizuku runs as root. Whether
-     * they are readable here is for the caller to check.
+     * partitions (the usual ones and any other disk partition in [mounts], such as an OEM's), the
+     * shell's scratch and ANR folders, and all of /data when Shizuku runs as root. Whether they
+     * exist and are readable here is for the caller to check.
      */
-    fun privilegedFolders(volumes: List<Volume>, root: Boolean): List<Volume> {
+    fun privilegedFolders(volumes: List<Volume>, root: Boolean, mounts: String? = readMounts()): List<Volume> {
         val out = ArrayList<Volume>()
         val many = volumes.size > 1
         for (v in volumes) {
@@ -78,12 +79,55 @@ object Volumes {
             add("Product" to "/product")
             add("System extensions" to "/system_ext")
             add("ODM" to "/odm")
+            add("System kernel modules" to "/system_dlkm")
+            add("Vendor kernel modules" to "/vendor_dlkm")
+            add("ODM kernel modules" to "/odm_dlkm")
+            add("OEM" to "/oem")
+            add("Cache" to "/cache")
+            add("Metadata" to "/metadata")
+            add("App not responding traces" to "/data/anr")
             add("Shell temporary files" to "/data/local/tmp")
         }
-        for ((label, path) in system) {
+        val known = system.map { it.second }.toSet()
+        // Other partitions this device mounts, such as an OEM's /my_product or /prism.
+        val discovered = mounts?.let(::partitionMounts).orEmpty()
+            .filter { d -> known.none { k -> d == k || d.startsWith("$k/") } }
+            .map { it.substringAfterLast('/') to it }
+        for ((label, path) in system + discovered) {
             statVolume(label, File(path), removable = false, isWholeVolume = false)?.let(out::add)
         }
         return out
+    }
+
+    private fun readMounts(): String? = try {
+        File("/proc/self/mounts").readText()
+    } catch (_: Exception) {
+        null
+    }
+
+    /** File systems that hold files on a disk partition, as opposed to tmpfs, proc, fuse and the like. */
+    private val DISK_FILESYSTEMS = setOf("ext2", "ext3", "ext4", "erofs", "f2fs", "squashfs", "btrfs", "xfs", "vfat", "exfat", "ntfs", "ntfs3")
+
+    /** Folders under these are virtual, storage volumes listed elsewhere, or app data only root may read. */
+    private val NOT_PARTITIONS = setOf(
+        "/proc", "/sys", "/dev", "/mnt", "/storage", "/sdcard", "/apex", "/bootstrap-apex", "/data", "/data_mirror",
+        "/linkerconfig", "/bionic", "/debug_ramdisk", "/second_stage_resources", "/postinstall",
+    )
+
+    /**
+     * The disk partitions mounted directly under the root in a `/proc/mounts` listing, such as
+     * /vendor or an OEM's /my_product, without the storage volumes, the data partition and the APEX
+     * module images. Mounts deeper down (firmware, APEX modules) belong to one of these or to /system.
+     */
+    fun partitionMounts(mounts: String): List<String> {
+        val points = mounts.lineSequence().mapNotNull { line ->
+            val parts = line.trim().split(' ')
+            if (parts.size < 3 || parts[2] !in DISK_FILESYSTEMS) return@mapNotNull null
+            // Spaces and other special characters are octal escapes, such as \040.
+            val path = parts[1].replace(Regex("\\\\([0-7]{3})")) { it.groupValues[1].toInt(8).toChar().toString() }
+            path.takeIf { p -> p.length > 1 && p.lastIndexOf('/') == 0 && p !in NOT_PARTITIONS }
+        }.toList()
+        return points.distinct()
     }
 
     /**

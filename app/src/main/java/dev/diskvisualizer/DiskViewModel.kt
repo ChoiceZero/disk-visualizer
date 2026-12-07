@@ -127,9 +127,12 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
             shizukuFolders = emptyList()
             return
         }
-        val candidates = Volumes.privilegedFolders(volumes, shizuku.isRoot)
+        val current = volumes
+        val root = shizuku.isRoot
         viewModelScope.launch {
-            shizukuFolders = withContext(Dispatchers.IO) { candidates.filter { access.list(it.path) != null } }
+            shizukuFolders = withContext(Dispatchers.IO) {
+                Volumes.privilegedFolders(current, root).filter { access.list(it.path) != null }
+            }
         }
     }
 

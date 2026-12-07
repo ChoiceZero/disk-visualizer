@@ -17,9 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
@@ -27,6 +31,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.diskvisualizer.analysis.Analysis
@@ -58,20 +66,29 @@ fun TreemapView(
     modifier: Modifier = Modifier,
 ) {
     var size by remember { mutableStateOf(IntSize.Zero) }
-    val background = MaterialTheme.colorScheme.surfaceContainerLowest.toArgb()
-    val rendered by produceState<Rendered?>(null, root, version, size, cushion, highlightExtension, analysis, background) {
+    val backgroundColor = MaterialTheme.colorScheme.surfaceContainerLowest
+    val background = backgroundColor.toArgb()
+    val density = LocalDensity.current
+    // The gutter around each main folder that holds its border, so the border covers no files.
+    val frame = if (folderBorders) with(density) { 4.dp.toPx() } else 0f
+    val rendered by produceState<Rendered?>(null, root, version, size, cushion, highlightExtension, analysis, background, frame) {
         if (size.width == 0 || size.height == 0) return@produceState
         value = withContext(Dispatchers.Default) {
-            val layout = TreemapLayout.build(root, size.width, size.height)
+            val layout = TreemapLayout.build(root, size.width, size.height, frame)
             val pixels = TreemapRenderer.render(layout, background, cushion) { tile -> tileColor(tile, analysis, highlightExtension) }
             val bitmap = Bitmap.createBitmap(pixels, size.width, size.height, Bitmap.Config.ARGB_8888)
             Rendered(layout, bitmap.asImageBitmap())
         }
     }
-    val accents = MaterialTheme.colorScheme.let { listOf(it.primary, it.tertiary, it.secondary) }
-    val density = LocalDensity.current
-    val borderWidth = with(density) { 3.dp.toPx() }
-    val borderRadius = with(density) { 10.dp.toPx() }
+    val accents = MaterialTheme.colorScheme.let {
+        listOf(it.primary to it.onPrimary, it.tertiary to it.onTertiary, it.secondary to it.onSecondary)
+    }
+    val borderWidth = with(density) { 2.dp.toPx() }
+    val cornerRadius = with(density) { 8.dp.toPx() }
+    val labelPadding = with(density) { 6.dp.toPx() }
+    val labelMinWidth = with(density) { 56.dp.toPx() }
+    val labelStyle = MaterialTheme.typography.labelSmall
+    val measurer = rememberTextMeasurer()
     val current by rememberUpdatedState(rendered)
     val select by rememberUpdatedState(onSelect)
     val zoom by rememberUpdatedState(onZoom)
@@ -93,18 +110,54 @@ fun TreemapView(
             val r = rendered ?: return@Canvas
             drawImage(r.image)
             if (folderBorders) {
-                // Outline each main folder of the view, so its files read as one group.
-                val half = borderWidth / 2
-                r.layout.top?.children?.filter { it.node?.isDirectory == true }?.forEachIndexed { i, t ->
-                    val b = t.box
-                    if (b.w < borderWidth * 4 || b.h < borderWidth * 4) return@forEachIndexed
+                // Each main folder sits in its gutter as a rounded panel with an accent border and
+                // its name in a tab at the top left, so its files read as one group.
+                r.layout.top?.children?.filter { it.content != null }?.forEachIndexed { i, t ->
+                    val c = t.content!!
+                    val (accent, onAccent) = accents[i % accents.size]
+                    val radius = minOf(cornerRadius, c.w / 4, c.h / 4)
+                    // Round the corners of the contents by painting the background over them.
+                    val mask = Path().apply {
+                        fillType = PathFillType.EvenOdd
+                        addRect(Rect(t.box.x, t.box.y, t.box.right, t.box.bottom))
+                        addRoundRect(RoundRect(c.x, c.y, c.right, c.bottom, CornerRadius(radius)))
+                    }
+                    drawPath(mask, backgroundColor)
+                    val half = borderWidth / 2
                     drawRoundRect(
-                        accents[i % accents.size],
-                        Offset(b.x + half, b.y + half),
-                        Size(b.w - borderWidth, b.h - borderWidth),
-                        CornerRadius(minOf(borderRadius, b.w / 4, b.h / 4)),
+                        accent,
+                        Offset(c.x - half, c.y - half),
+                        Size(c.w + borderWidth, c.h + borderWidth),
+                        CornerRadius(radius + half),
                         style = Stroke(width = borderWidth),
                     )
+                    val name = t.node?.name ?: return@forEachIndexed
+                    if (c.w < labelMinWidth || c.h < labelMinWidth / 2) return@forEachIndexed
+                    val text = measurer.measure(
+                        name,
+                        labelStyle.copy(color = onAccent),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        constraints = Constraints(maxWidth = (c.w - 2 * labelPadding - radius).toInt().coerceAtLeast(0)),
+                    )
+                    val tabW = text.size.width + 2 * labelPadding
+                    val tabH = text.size.height + labelPadding / 2
+                    // The tab hangs from the border's top left, sharing its outer corner.
+                    val x0 = c.x - borderWidth
+                    val y0 = c.y - borderWidth
+                    drawPath(
+                        Path().apply {
+                            addRoundRect(
+                                RoundRect(
+                                    Rect(x0, y0, x0 + tabW, y0 + tabH),
+                                    topLeft = CornerRadius(radius + borderWidth),
+                                    bottomRight = CornerRadius(tabH / 2),
+                                ),
+                            )
+                        },
+                        accent,
+                    )
+                    drawText(text, topLeft = Offset(x0 + labelPadding, y0 + labelPadding / 4))
                 }
             }
             val sel = selected ?: return@Canvas
