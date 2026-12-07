@@ -6,6 +6,8 @@
 [WizTree](https://diskanalyzer.com/), built with Jetpack Compose and Material 3 Expressive (with dynamic
 color on Android 12+).
 
+**Website:** [choicezero.github.io/disk-visualizer](https://choicezero.github.io/disk-visualizer/)
+
 [![CI](https://github.com/ChoiceZero/disk-visualizer/actions/workflows/ci.yml/badge.svg)](https://github.com/ChoiceZero/disk-visualizer/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/ChoiceZero/disk-visualizer?include_prereleases&label=latest%20APK)](https://github.com/ChoiceZero/disk-visualizer/releases)
 
@@ -142,3 +144,24 @@ neither a debug key nor a replaced keystore can slip through. Repository secrets
 |---|---|
 | `ANDROID_KEYSTORE_BASE64` | `base64 -w0 release.jks`: the release keystore |
 | `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Its credentials |
+
+## Website
+
+The marketing site in `site/` is a small Vite page: a live demo treemap of a sample phone, the
+screenshots from `assets/screenshots`, and colors generated from a seed with Material's
+color utilities, as Android does from a wallpaper.
+
+```sh
+cd site
+npm ci
+npm run dev     # local preview
+npm run build   # site/dist
+```
+
+The build reads the newest release (pre-releases included) from the GitHub API so the download
+buttons link straight to its APK. Without network access it links the releases page instead.
+
+| Workflow | Runs on | Does |
+|---|---|---|
+| **Build site** (`site-build.yml`) | pull requests that touch `site/`, `assets/` or these workflows | builds the site and uploads it as a Pages artifact |
+| **Deploy site** (`site-deploy.yml`) | pushes to `main` that touch them, every finished Release or Pre-release run, or by hand | builds and publishes to GitHub Pages |

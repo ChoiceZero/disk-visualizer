@@ -1,0 +1,47 @@
+# Builds the marketing site in site/ and uploads it as a Pages artifact.
+# Runs on pull requests that touch the site, and is called by site-deploy.yml.
+name: Build site
+
+on:
+  pull_request:
+    paths:
+      - site/**
+      - assets/**
+      - .github/workflows/site-*.yml
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-build-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      # Reads the newest release so the download buttons link straight to its APK.
+      - run: npm run build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Check the build
+        run: |
+          test -s dist/index.html
+          ls dist/assets/*.png > /dev/null
+          grep -q 'releases/download/' dist/assets/*.js || echo "::warning::The download buttons link to the releases page, not an APK."
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
