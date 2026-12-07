@@ -5,7 +5,6 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -29,7 +27,6 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -37,9 +34,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.toShape
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -56,7 +60,7 @@ import dev.diskvisualizer.update.RELEASES_URL
 import dev.diskvisualizer.update.REPO_URL
 import dev.diskvisualizer.update.UpdateState
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AboutScreen(version: String, update: UpdateState, onCheckForUpdates: () -> Unit, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
@@ -82,10 +86,10 @@ fun AboutScreen(version: String, update: UpdateState, onCheckForUpdates: () -> U
                 Image(
                     painterResource(R.drawable.ic_launcher_foreground),
                     null,
-                    Modifier.size(96.dp).background(colorResource(R.color.icon_bg), CircleShape),
+                    Modifier.size(120.dp).background(colorResource(R.color.icon_bg), MaterialShapes.Cookie12Sided.toShape()),
                 )
                 Spacer(Modifier.height(16.dp))
-                Text("Disk Visualizer", style = MaterialTheme.typography.headlineSmall)
+                Text("Disk Visualizer", style = MaterialTheme.typography.headlineMediumEmphasized)
                 Text(
                     "Version $version",
                     style = MaterialTheme.typography.bodyMedium,
@@ -94,23 +98,33 @@ fun AboutScreen(version: String, update: UpdateState, onCheckForUpdates: () -> U
                 )
             }
             UpdateCard(update, onCheckForUpdates, onDownload = open)
-            OutlinedCard(Modifier.fillMaxWidth()) {
-                Link(Icons.Filled.Code, "Source code", "github.com/ChoiceZero/disk-visualizer") { open(REPO_URL) }
-                Link(Icons.Filled.NewReleases, "Release notes", "Every version and what changed") { open(RELEASES_URL) }
-                Link(Icons.Filled.BugReport, "Report a problem", "Open an issue on GitHub") { open("$REPO_URL/issues") }
+            SectionHeader("Project")
+            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                Link(0, Icons.Filled.Code, "Source code", "github.com/ChoiceZero/disk-visualizer") { open(REPO_URL) }
+                Link(1, Icons.Filled.NewReleases, "Release notes", "Every version and what changed") { open(RELEASES_URL) }
+                Link(2, Icons.Filled.BugReport, "Report a problem", "Open an issue on GitHub") { open("$REPO_URL/issues") }
             }
-            OutlinedCard(Modifier.fillMaxWidth()) {
-                ListItem(
-                    headlineContent = { Text("Privacy") },
-                    supportingContent = {
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = MaterialTheme.shapes.extraLarge,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(Modifier.padding(20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    ShapedIcon(
+                        Icons.Filled.Shield,
+                        shape = MaterialShapes.Pentagon,
+                        container = MaterialTheme.colorScheme.secondary,
+                        content = MaterialTheme.colorScheme.onSecondary,
+                    )
+                    Column {
+                        Text("Privacy", style = MaterialTheme.typography.titleMedium)
                         Text(
                             "Scans, statistics and exports stay on your device. The app goes online only " +
                                 "when you check for updates, to read the release list from GitHub.",
+                            style = MaterialTheme.typography.bodyMedium,
                         )
-                    },
-                    leadingContent = { Icon(Icons.Filled.Shield, null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                )
+                    }
+                }
             }
         }
     }
@@ -119,7 +133,11 @@ fun AboutScreen(version: String, update: UpdateState, onCheckForUpdates: () -> U
 @Composable
 private fun UpdateCard(update: UpdateState, onCheck: () -> Unit, onDownload: (String) -> Unit) {
     val available = update is UpdateState.Available
-    ElevatedCard(Modifier.fillMaxWidth().testTag("update")) {
+    Card(
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier.fillMaxWidth().testTag("update"),
+    ) {
         Column(Modifier.padding(bottom = 16.dp)) {
             val (icon, title, detail) = when (update) {
                 UpdateState.Idle -> Triple(Icons.Filled.SystemUpdate, "Updates", "Check GitHub for a newer version")
@@ -164,14 +182,15 @@ private fun UpdateCard(update: UpdateState, onCheck: () -> Unit, onDownload: (St
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Link(icon: ImageVector, title: String, detail: String, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = { Text(detail) },
+private fun Link(index: Int, icon: ImageVector, title: String, detail: String, onClick: () -> Unit) {
+    SegmentedListItem(
+        onClick = onClick,
+        shapes = ListItemDefaults.segmentedShapes(index, 3),
+        colors = groupColors(),
         leadingContent = { Icon(icon, null) },
+        supportingContent = { Text(detail) },
         trailingContent = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(18.dp)) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(onClick = onClick),
-    )
+    ) { Text(title) }
 }

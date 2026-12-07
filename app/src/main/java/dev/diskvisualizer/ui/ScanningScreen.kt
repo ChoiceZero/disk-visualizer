@@ -7,24 +7,26 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,6 +37,7 @@ import dev.diskvisualizer.model.formatSize
 import kotlinx.coroutines.delay
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ScanningScreen(scan: ActiveScan, onCancel: () -> Unit) {
     var files by remember { mutableLongStateOf(0) }
@@ -54,46 +57,61 @@ fun ScanningScreen(scan: ActiveScan, onCancel: () -> Unit) {
     }
     Scaffold { padding ->
         Box(Modifier.fillMaxSize().padding(padding).padding(24.dp), contentAlignment = Alignment.Center) {
-            ElevatedCard(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
-                Column(
-                    Modifier.padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    CircularProgressIndicator(Modifier.size(56.dp))
-                    Text("Scanning ${scan.volume.label}", style = MaterialTheme.typography.titleLarge)
-                    val used = scan.volume.usedBytes
-                    if (scan.volume.isWholeVolume && used > 0) {
-                        // An estimate: protected system folders are counted as used but can't be read.
-                        LinearProgressIndicator(
-                            progress = { (bytes.toFloat() / used).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(6.dp),
-                        )
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        Stat("Files", formatCount(files))
-                        Stat("Folders", formatCount(folders))
-                        Stat("Size", formatSize(bytes))
-                        Stat("Time", String.format(Locale.US, "%.1f s", elapsed / 1000.0))
-                    }
+            Column(
+                Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                ContainedLoadingIndicator(Modifier.size(96.dp))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Scanning", style = MaterialTheme.typography.headlineLargeEmphasized)
                     Text(
-                        path,
-                        style = MaterialTheme.typography.bodySmall,
+                        scan.volume.label,
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.MiddleEllipsis,
                     )
-                    OutlinedButton(onClick = onCancel) { Text("Cancel") }
                 }
+                val used = scan.volume.usedBytes
+                if (scan.volume.isWholeVolume && used > 0) {
+                    // An estimate: protected system folders are counted as used but can't be read.
+                    LinearWavyProgressIndicator(
+                        progress = { (bytes.toFloat() / used).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Stat("Files", formatCount(files), Modifier.weight(1f))
+                        Stat("Folders", formatCount(folders), Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Stat("Size", formatSize(bytes), Modifier.weight(1f))
+                        Stat("Time", String.format(Locale.US, "%.1f s", elapsed / 1000.0), Modifier.weight(1f))
+                    }
+                }
+                Text(
+                    path,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.MiddleEllipsis,
+                )
+                OutlinedButton(
+                    onClick = onCancel,
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Cancel") }
             }
         }
     }
 }
 
 @Composable
-private fun Stat(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleMedium)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Stat(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.large, modifier = modifier) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 1)
+        }
     }
 }

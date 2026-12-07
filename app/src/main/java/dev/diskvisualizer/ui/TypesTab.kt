@@ -3,6 +3,12 @@ package dev.diskvisualizer.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.toShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -31,13 +37,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.diskvisualizer.analysis.Analysis
-import dev.diskvisualizer.model.formatCount
 import dev.diskvisualizer.model.formatFiles
-import dev.diskvisualizer.model.formatFolders
 import dev.diskvisualizer.model.formatPercent
 import dev.diskvisualizer.model.formatSize
 
 /** Totals per file type. Tapping one lights up its files in the treemap. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TypesTab(
     analysis: Analysis,
@@ -54,7 +59,7 @@ fun TypesTab(
                 onClick = { onHighlight(null) },
                 label = { Text("Highlighting ${label(highlight)}") },
                 trailingIcon = { Icon(Icons.Filled.Close, "Clear highlight") },
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp),
             )
         }
         LazyColumn(Modifier.fillMaxSize().testTag("types"), contentPadding = contentPadding) {
@@ -64,14 +69,19 @@ fun TypesTab(
                 Row(
                     Modifier
                         .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 1.dp)
+                        .clip(MaterialTheme.shapes.large)
                         .background(bg)
                         .clickable { onHighlight(if (e.extension == highlight) null else e.extension) }
-                        .padding(start = 16.dp, end = 4.dp)
+                        .padding(start = 12.dp, end = 0.dp)
                         .height(60.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ColorSwatch(e.color)
-                    Spacer(Modifier.width(16.dp))
+                    Box(
+                        Modifier.size(36.dp).background(Color(e.color).copy(alpha = 0.22f), MaterialShapes.Cookie6Sided.toShape()),
+                        contentAlignment = Alignment.Center,
+                    ) { ColorSwatch(e.color) }
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             "${label(e.extension)} · ${describeExtension(e.extension)}",
@@ -82,8 +92,9 @@ fun TypesTab(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             LinearProgressIndicator(
                                 progress = { share },
-                                modifier = Modifier.width(56.dp).height(4.dp),
+                                modifier = Modifier.width(56.dp).height(6.dp),
                                 color = Color(e.color),
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 drawStopIndicator = {},
                                 gapSize = 0.dp,
                             )

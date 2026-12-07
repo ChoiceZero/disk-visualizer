@@ -23,6 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,8 +36,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -51,7 +53,6 @@ import dev.diskvisualizer.analysis.FileQuery
 import dev.diskvisualizer.model.Node
 import dev.diskvisualizer.model.formatCount
 import dev.diskvisualizer.model.formatFiles
-import dev.diskvisualizer.model.formatFolders
 import dev.diskvisualizer.model.formatSize
 import java.text.DateFormat
 import java.util.Date
@@ -63,7 +64,7 @@ private const val MAX_SHOWN = 1000
 private class Matches(val shown: List<Node>, val count: Int, val bytes: Long)
 
 /** A sheet with every file of the scan, largest first, and a search box. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FilesSheet(
     analysis: Analysis,
@@ -80,14 +81,14 @@ fun FilesSheet(
     ) {
         Text(
             "Largest files",
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.headlineSmallEmphasized,
             modifier = Modifier.padding(horizontal = 24.dp),
         )
         FileList(analysis, version, query, selected, onQuery, onPick)
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FileList(
     analysis: Analysis,
@@ -154,9 +155,11 @@ private fun FileList(
                 Row(
                     Modifier
                         .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 1.dp)
+                        .clip(MaterialTheme.shapes.large)
                         .background(bg)
                         .clickable { onPick(f) }
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = 12.dp)
                         .height(60.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
