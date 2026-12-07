@@ -3,21 +3,19 @@
 # Disk Visualizer
 
 **See what is really using your storage.** A fast disk space analyzer for Android, in the spirit of
-[WizTree](https://diskanalyzer.com/), built with Jetpack Compose and Material 3 (with dynamic color
-on Android 12+).
+[WizTree](https://diskanalyzer.com/), built with Jetpack Compose and Material 3 Expressive (with dynamic
+color on Android 12+).
 
 [![CI](https://github.com/ChoiceZero/disk-visualizer/actions/workflows/ci.yml/badge.svg)](https://github.com/ChoiceZero/disk-visualizer/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/ChoiceZero/disk-visualizer?include_prereleases&label=latest%20APK)](https://github.com/ChoiceZero/disk-visualizer/releases)
 
-<img src="assets/screenshots/treemap.png" width="260" alt="Treemap and folder tree"> <img src="assets/screenshots/types-dark.png" width="260" alt="File types in dark theme">
-
-<img src="assets/screenshots/landscape.png" width="530" alt="Landscape layout">
+<img src="assets/screenshots/results.png" width="260" alt="Treemap and folder tree"> <img src="assets/screenshots/home.png" width="260" alt="Home screen"> <img src="assets/screenshots/results-dark.png" width="260" alt="Treemap in dark theme">
 
 ## Features
 
 | Feature | |
 |---|---|
-| **Treemap** | Every file is a square whose area matches its size, colored by file type and shaded with cushions so nested folders stand out. Tap a tile to identify it, double-tap to zoom into its folder, long-press for actions. Breadcrumbs and Back zoom out |
+| **Treemap** | Every file is a square whose area matches its size, colored by file type and shaded with cushions so nested folders stand out. The main folders of the current view get a colored border (both can be turned off in Settings). Tap a tile to identify it, double-tap to zoom into its folder, long-press for actions. Breadcrumbs and Back zoom out |
 | **Tree** | The folder tree with sizes, share of the parent folder and file counts. Sort by size, name, file count or date. Search finds folders by name (`cache`, `*backup*`, `/DCIM/`) and opens the tree down to them. Selecting in the treemap expands and scrolls the tree to the item |
 | **Files** | A sheet with every file, largest first, with search: substrings (`whatsapp`), wildcards (`*.mp4`, `IMG_????.jpg`) and paths (`/DCIM/`) |
 | **Types** | Space used per file extension with its treemap color. Tap one to highlight its files in the treemap |
@@ -29,6 +27,20 @@ on Android 12+).
 A floating toolbar switches between Tree, Files and Types, with Rescan as its side button. The
 layout adapts to the screen: treemap above the panel in portrait, side by side in landscape and on
 tablets.
+
+## Screenshots
+
+| Home | Two volumes | Scanning |
+|:---:|:---:|:---:|
+| <img src="assets/screenshots/home.png" width="240" alt="Home screen with storage card and grouped scan options"> | <img src="assets/screenshots/home-volumes.png" width="240" alt="Home screen with internal storage, an SD card and Scan everything"> | <img src="assets/screenshots/scanning.png" width="240" alt="Scanning screen with loading indicator and live counts"> |
+| **Results** | **Selection** | **Details** |
+| <img src="assets/screenshots/results.png" width="240" alt="Treemap with folder borders and the folder tree"> | <img src="assets/screenshots/selection.png" width="240" alt="A selected file in the treemap and tree"> | <img src="assets/screenshots/details.png" width="240" alt="Details sheet with actions"> |
+| **Types** | **Scan everything** | **Settings** |
+| <img src="assets/screenshots/types.png" width="240" alt="Space per file type"> | <img src="assets/screenshots/scan-everything.png" width="240" alt="All volumes in one tree"> | <img src="assets/screenshots/settings.png" width="240" alt="Settings dialog"> |
+| **About** | **Home, dark** | **Results, dark** |
+| <img src="assets/screenshots/about.png" width="240" alt="About screen"> | <img src="assets/screenshots/home-dark.png" width="240" alt="Home screen in dark theme"> | <img src="assets/screenshots/results-dark.png" width="240" alt="Results in dark theme"> |
+
+<img src="assets/screenshots/landscape.png" width="530" alt="Landscape layout">
 
 ## Download
 
