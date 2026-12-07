@@ -140,4 +140,32 @@ class ScannerTest {
         assertTrue(lines[2], lines[2].startsWith("\"${tmp.root.path}/odd, \"\"name\"\".txt\",File,7,"))
         assertTrue(lines[2], Regex(",\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2},1,0$").containsMatchIn(lines[2]))
     }
+
+    @Test
+    fun scanAllPutsFoldersUnderOneRootWithRealPaths() {
+        write("a/x.bin", 1000)
+        write("b/c/y.bin", 300)
+        val a = File(tmp.root, "a").path
+        val c = File(tmp.root, "b/c").path
+        val progress = ScanProgress()
+        val root = Scanner(NioLister()).scanAll(listOf(a, c), progress)
+        assertEquals("/", root.path)
+        assertEquals(1_300L, root.size)
+        assertEquals(2, root.fileCount)
+        assertEquals(listOf(a, c), root.children.map { it.path })
+        assertEquals(File(tmp.root, "b/c/y.bin").path, root.children[1].children.single().path)
+        assertEquals(1_300L, progress.bytes.get())
+    }
+
+    @Test
+    fun outermostDropsFoldersInsideOthers() {
+        val paths = listOf(
+            "/storage/emulated/0", "/storage/emulated/0/Android/data", "/storage/ABCD-1234",
+            "/storage/ABCD-1234/Android/obb", "/system", "/data", "/data/local/tmp", "/system/",
+        )
+        assertEquals(
+            listOf("/storage/emulated/0", "/storage/ABCD-1234", "/system", "/data"),
+            dev.diskvisualizer.scan.Volumes.outermost(paths),
+        )
+    }
 }

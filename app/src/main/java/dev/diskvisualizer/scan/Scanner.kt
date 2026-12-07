@@ -66,8 +66,42 @@ class Scanner(
         return root
     }
 
+    /**
+     * Scans several folders into one tree. Its root is "/", and each folder is a child named after
+     * its path without the leading slash, so every node's [Node.path] stays its real path.
+     *
+     * @throws CancellationException if [ScanProgress.cancelled] is set while scanning.
+     */
+    fun scanAll(
+        paths: List<String>,
+        progress: ScanProgress = ScanProgress(),
+        modified: (String) -> Long = { 0 },
+    ): Node {
+        val root = Node("/", null, isDirectory = true)
+        val tasks = paths.map { p ->
+            val child = Node(p.removePrefix("/"), root, isDirectory = true)
+            child.modified = modified(p)
+            DirTask(child, p, progress)
+        }
+        progress.folders.addAndGet(tasks.size.toLong())
+        val pool = ForkJoinPool(parallelism)
+        try {
+            pool.invoke(object : RecursiveAction() {
+                override fun compute() {
+                    invokeAll(tasks)
+                }
+            })
+        } finally {
+            pool.shutdownNow()
+        }
+        if (progress.cancelled) throw CancellationException("Scan cancelled")
+        root.children = tasks.map { it.node }
+        root.aggregate()
+        return root
+    }
+
     private inner class DirTask(
-        private val node: Node,
+        val node: Node,
         private val path: String,
         private val progress: ScanProgress,
     ) : RecursiveAction() {
