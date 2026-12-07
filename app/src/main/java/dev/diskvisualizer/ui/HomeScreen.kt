@@ -29,31 +29,40 @@ import androidx.compose.material.icons.filled.SdCard
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.DonutLarge
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeTopAppBar
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -69,7 +78,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen(
     volumes: List<Volume>,
@@ -90,8 +99,9 @@ fun HomeScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
+            LargeFlexibleTopAppBar(
                 title = { Text("Disk Visualizer") },
+                subtitle = { Text("See what fills your storage") },
                 actions = {
                     OverflowMenu(
                         listOf(
@@ -105,6 +115,16 @@ fun HomeScreen(
                 scrollBehavior = scroll,
             )
         },
+        floatingActionButton = {
+            if (hasResults) {
+                ExtendedFloatingActionButton(
+                    onClick = onOpenResults,
+                    icon = { Icon(Icons.Filled.Dashboard, null) },
+                    text = { Text("Scan results") },
+                    modifier = Modifier.testTag("results"),
+                )
+            }
+        },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -112,81 +132,77 @@ fun HomeScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = padding.calculateTopPadding() + 8.dp,
-                bottom = padding.calculateBottomPadding() + 24.dp,
+                bottom = padding.calculateBottomPadding() + if (hasResults) 96.dp else 24.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (!hasPermission) {
                 item { PermissionCard(onRequestPermission) }
             }
-            if (hasResults) {
-                item {
-                    FilledTonalButton(onClick = onOpenResults, Modifier.fillMaxWidth()) {
-                        Text("Back to scan results")
-                        Spacer(Modifier.width(8.dp))
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp))
-                    }
-                }
-            }
-            item {
-                Text(
-                    "Storage",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 8.dp, start = 4.dp),
-                )
-            }
+            item { SectionHeader("Storage") }
             items(volumes, key = { it.path }) { v ->
                 VolumeCard(v, enabled = hasPermission, onScan = { onScan(v) })
             }
-            // Every volume and Shizuku folder in one tree and treemap.
-            if (volumes.size + shizukuFolders.size > 1) {
-                item {
-                    OutlinedCard(
-                        onClick = { onScan(Volumes.everything(volumes + shizukuFolders)) },
-                        enabled = hasPermission,
-                        modifier = Modifier.fillMaxWidth().testTag("scan-everything"),
-                    ) {
-                        ListItem(
-                            headlineContent = { Text("Scan everything") },
+            item { SectionHeader("More ways to scan") }
+            item {
+                // Before Android 11 the storage permission already covers Android/data and Android/obb.
+                val withShizuku = Build.VERSION.SDK_INT >= 30
+                // Every volume and Shizuku folder in one tree and treemap.
+                val everything = volumes.size + shizukuFolders.size > 1
+                val first = if (everything) 1 else 0
+                val count = first + if (withShizuku) 2 else 1
+                Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                    if (everything) {
+                        SegmentedListItem(
+                            onClick = { onScan(Volumes.everything(volumes + shizukuFolders)) },
+                            enabled = hasPermission,
+                            shapes = ListItemDefaults.segmentedShapes(0, count),
+                            colors = groupColors(),
+                            modifier = Modifier.testTag("scan-everything"),
+                            leadingContent = { ShapedIcon(Icons.Filled.AccountTree, shape = MaterialShapes.Sunny) },
                             supportingContent = {
                                 Text(
                                     if (shizukuFolders.isEmpty()) "All storage volumes in one scan"
                                     else "All storage volumes and Shizuku folders in one scan",
                                 )
                             },
-                            leadingContent = { Icon(Icons.Filled.AccountTree, null) },
-                        )
+                            trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
+                        ) { Text("Scan everything") }
                     }
-                }
-            }
-            item {
-                OutlinedCard(
-                    onClick = { picking = true },
-                    enabled = hasPermission,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    ListItem(
-                        headlineContent = { Text("Scan a folder") },
+                    SegmentedListItem(
+                        onClick = { picking = true },
+                        enabled = hasPermission,
+                        shapes = ListItemDefaults.segmentedShapes(first, count),
+                        colors = groupColors(),
+                        leadingContent = { ShapedIcon(Icons.Filled.FolderOpen, shape = MaterialShapes.Clover4Leaf) },
                         supportingContent = { Text("Measure a single folder instead of a whole volume") },
-                        leadingContent = { Icon(Icons.Filled.FolderOpen, null) },
-                    )
+                        trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
+                    ) { Text("Scan a folder") }
+                    if (withShizuku) ShizukuItem(shizuku, onRequestShizuku, ListItemDefaults.segmentedShapes(first + 1, count))
                 }
             }
-            // Before Android 11 the storage permission already covers Android/data and Android/obb.
-            if (Build.VERSION.SDK_INT >= 30) {
-                item { ShizukuCard(shizuku, onRequestShizuku) }
-                if (shizuku == ShizukuState.Ready && shizukuFolders.isNotEmpty()) {
-                    item {
-                        Text(
-                            "Through Shizuku",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 8.dp, start = 4.dp),
-                        )
-                    }
-                    items(shizukuFolders, key = { "shizuku:" + it.path }) { f ->
-                        FolderCard(f, onScan = { onScan(f) })
+            if (Build.VERSION.SDK_INT >= 30 && shizuku == ShizukuState.Ready && shizukuFolders.isNotEmpty()) {
+                item { SectionHeader("Through Shizuku") }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                        shizukuFolders.forEachIndexed { i, f ->
+                            SegmentedListItem(
+                                onClick = { onScan(f) },
+                                shapes = ListItemDefaults.segmentedShapes(i, shizukuFolders.size),
+                                colors = groupColors(),
+                                modifier = Modifier.testTag("shizuku-folder"),
+                                leadingContent = {
+                                    ShapedIcon(
+                                        Icons.Filled.Folder,
+                                        shape = MaterialShapes.Cookie6Sided,
+                                        container = MaterialTheme.colorScheme.tertiaryContainer,
+                                        content = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    )
+                                },
+                                supportingContent = { Text(f.path, maxLines = 1, overflow = TextOverflow.StartEllipsis) },
+                                trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
+                            ) { Text(f.label) }
+                        }
                     }
                 }
             }
@@ -208,35 +224,47 @@ fun HomeScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PermissionCard(onRequest: () -> Unit) {
-    ElevatedCard(
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    Card(
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        ),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    "Storage access needed",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-            }
+        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            ShapedIcon(
+                Icons.Filled.Lock,
+                shape = MaterialShapes.Cookie9Sided,
+                container = MaterialTheme.colorScheme.tertiary,
+                content = MaterialTheme.colorScheme.onTertiary,
+                size = 56.dp,
+            )
+            Text("Storage access needed", style = MaterialTheme.typography.headlineSmallEmphasized)
             Text(
                 "To measure every folder, Disk Visualizer needs permission to read all files. " +
                     "Nothing leaves your device.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                style = MaterialTheme.typography.bodyLarge,
             )
-            Button(onClick = onRequest, Modifier.testTag("grant")) { Text("Allow access") }
+            Button(
+                onClick = onRequest,
+                shapes = ButtonDefaults.shapes(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.tertiary,
+                    contentColor = MaterialTheme.colorScheme.onTertiary,
+                ),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("grant"),
+            ) { Text("Allow access", style = MaterialTheme.typography.titleMedium) }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ShizukuCard(state: ShizukuState, onRequest: () -> Unit) {
+private fun ShizukuItem(state: ShizukuState, onRequest: () -> Unit, shapes: ListItemShapes) {
     val (title, detail) = when (state) {
         ShizukuState.Ready -> "Shizuku connected" to "Scans include Android/data and Android/obb"
         ShizukuState.Connecting -> "Connecting to Shizuku…" to "Scans include Android/data and Android/obb once connected"
@@ -247,53 +275,49 @@ private fun ShizukuCard(state: ShizukuState, onRequest: () -> Unit) {
         ShizukuState.Unavailable -> "Scan Android/data and Android/obb" to
             "Start Shizuku and Disk Visualizer can read the folders Android hides from apps."
     }
-    OutlinedCard(Modifier.fillMaxWidth().testTag("shizuku")) {
-        ListItem(
-            headlineContent = { Text(title) },
-            supportingContent = { Text(detail) },
-            leadingContent = {
-                Icon(
-                    if (state == ShizukuState.Ready) Icons.Filled.VerifiedUser else Icons.Filled.AdminPanelSettings,
-                    null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            },
-            trailingContent = if (state == ShizukuState.NeedsPermission) {
-                { Button(onClick = onRequest, Modifier.testTag("shizuku-allow")) { Text("Allow") } }
-            } else {
-                null
-            },
-        )
-    }
+    val ready = state == ShizukuState.Ready
+    SegmentedListItem(
+        onClick = { if (state == ShizukuState.NeedsPermission) onRequest() },
+        shapes = shapes,
+        colors = groupColors(),
+        modifier = Modifier.testTag("shizuku"),
+        leadingContent = {
+            ShapedIcon(
+                if (ready) Icons.Filled.VerifiedUser else Icons.Filled.AdminPanelSettings,
+                shape = if (ready) MaterialShapes.SoftBurst else MaterialShapes.Pentagon,
+                container = if (ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
+                content = if (ready) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        },
+        supportingContent = { Text(detail) },
+        trailingContent = if (state == ShizukuState.NeedsPermission) {
+            { Button(onClick = onRequest, shapes = ButtonDefaults.shapes(), modifier = Modifier.testTag("shizuku-allow")) { Text("Allow") } }
+        } else {
+            null
+        },
+    ) { Text(title) }
 }
 
-@Composable
-private fun FolderCard(folder: Volume, onScan: () -> Unit) {
-    OutlinedCard(onClick = onScan, modifier = Modifier.fillMaxWidth().testTag("shizuku-folder")) {
-        ListItem(
-            headlineContent = { Text(folder.label) },
-            supportingContent = {
-                Text(folder.path, maxLines = 1, overflow = TextOverflow.StartEllipsis)
-            },
-            leadingContent = { Icon(Icons.Filled.Folder, null, tint = MaterialTheme.colorScheme.primary) },
-            trailingContent = { TextButton(onClick = onScan) { Text("Scan") } },
-        )
-    }
-}
-
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun VolumeCard(v: Volume, enabled: Boolean, onScan: () -> Unit) {
-    Card(onClick = onScan, enabled = enabled, modifier = Modifier.fillMaxWidth().testTag("volume")) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Card(
+        onClick = onScan,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier.fillMaxWidth().testTag("volume"),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
+                ShapedIcon(
                     if (v.removable) Icons.Filled.SdCard else Icons.Filled.PhoneAndroid,
-                    null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    shape = MaterialShapes.Cookie12Sided,
+                    size = 48.dp,
                 )
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(v.label, style = MaterialTheme.typography.titleMedium)
+                    Text(v.label, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         v.path,
                         style = MaterialTheme.typography.bodySmall,
@@ -302,19 +326,46 @@ private fun VolumeCard(v: Volume, enabled: Boolean, onScan: () -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Button(onClick = onScan, enabled = enabled) { Text("Scan") }
             }
             val used = if (v.totalBytes > 0) v.usedBytes.toFloat() / v.totalBytes else 0f
-            LinearProgressIndicator(
-                progress = { used },
-                modifier = Modifier.fillMaxWidth().height(8.dp),
-                drawStopIndicator = {},
-            )
-            Text(
-                "${formatSize(v.usedBytes)} used of ${formatSize(v.totalBytes)} · ${formatSize(v.freeBytes)} free",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(formatSize(v.usedBytes), style = MaterialTheme.typography.displaySmallEmphasized)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "used of ${formatSize(v.totalBytes)}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
+                }
+                val stroke = with(LocalDensity.current) { Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round) }
+                LinearWavyProgressIndicator(
+                    progress = { used },
+                    modifier = Modifier.fillMaxWidth().height(14.dp),
+                    stroke = stroke,
+                    trackStroke = stroke,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${formatSize(v.freeBytes)} free",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    onClick = onScan,
+                    enabled = enabled,
+                    shapes = ButtonDefaults.shapes(),
+                    contentPadding = ButtonDefaults.MediumContentPadding,
+                    modifier = Modifier.heightIn(min = ButtonDefaults.MediumContainerHeight),
+                ) {
+                    Icon(Icons.Filled.DonutLarge, null, Modifier.size(ButtonDefaults.MediumIconSize))
+                    Spacer(Modifier.width(ButtonDefaults.MediumIconSpacing))
+                    Text("Scan", style = MaterialTheme.typography.titleMedium)
+                }
+            }
         }
     }
 }

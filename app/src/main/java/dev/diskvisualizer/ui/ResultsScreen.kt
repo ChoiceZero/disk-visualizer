@@ -49,6 +49,12 @@ import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -60,11 +66,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,14 +79,12 @@ import androidx.compose.ui.unit.dp
 import dev.diskvisualizer.DiskViewModel
 import dev.diskvisualizer.Tab as ResultTab
 import dev.diskvisualizer.model.Node
-import dev.diskvisualizer.model.formatCount
 import dev.diskvisualizer.model.formatFiles
-import dev.diskvisualizer.model.formatFolders
 import dev.diskvisualizer.model.formatPercent
 import dev.diskvisualizer.model.formatSize
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () -> Unit, onOpenAbout: () -> Unit) {
     val session = vm.session ?: return
@@ -96,16 +100,13 @@ fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () ->
         topBar = {
             TopAppBar(
                 navigationIcon = { IconButton(onClick = vm::openHome) { Icon(Icons.Filled.Home, "Home") } },
-                title = {
-                    Column {
-                        Text(session.volume.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            "${formatSize(session.root.size)} · ${formatFiles(session.root.fileCount)} · " +
-                                formatDuration(session.durationMs),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                title = { Text(session.volume.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                subtitle = {
+                    Text(
+                        "${formatSize(session.root.size)} · ${formatFiles(session.root.fileCount)} · " +
+                            formatDuration(session.durationMs),
+                        maxLines = 1,
+                    )
                 },
                 actions = {
                     OverflowMenu(
@@ -150,7 +151,12 @@ fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () ->
                     }
                 }
                 val panel = @Composable { modifier: Modifier ->
-                    Box(modifier) {
+                    Box(
+                        modifier
+                            .padding(horizontal = 8.dp)
+                            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainer),
+                    ) {
                         // The toolbar floats over the bottom of the lists, so they scroll clear of it.
                         var barHeight by remember { mutableIntStateOf(0) }
                         val listPadding = PaddingValues(
@@ -269,27 +275,34 @@ private fun Breadcrumbs(focus: Node, rootLabel: String, onPick: (Node) -> Unit, 
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Selection(node: Node?, onZoom: (Node) -> Unit, onMore: (Node) -> Unit) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth().padding(8.dp),
+        color = if (node == null) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = if (node == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSecondaryContainer,
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.fillMaxWidth().padding(8.dp).animateContentSize(),
     ) {
-        Row(Modifier.padding(start = 16.dp, end = 4.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 12.dp, end = 4.dp).height(64.dp), verticalAlignment = Alignment.CenterVertically) {
             if (node == null) {
+                Icon(Icons.Filled.TouchApp, null, Modifier.padding(horizontal = 8.dp))
                 Text(
                     "Tap a tile to see what it is · double-tap to zoom in",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).padding(start = 4.dp),
                 )
                 return@Row
             }
-            Icon(iconFor(node), null, tint = MaterialTheme.colorScheme.primary)
+            ShapedIcon(
+                if (node.unreadable) Icons.Filled.Lock else iconFor(node),
+                shape = if (node.isDirectory) MaterialShapes.Cookie9Sided else MaterialShapes.Square,
+                container = MaterialTheme.colorScheme.secondary,
+                content = MaterialTheme.colorScheme.onSecondary,
+            )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(node.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                Text(node.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
                 Text(
                     buildString {
                         append(formatSize(node.size))
@@ -297,15 +310,14 @@ private fun Selection(node: Node?, onZoom: (Node) -> Unit, onMore: (Node) -> Uni
                         if (node.isDirectory) append(" · ${formatFiles(node.fileCount)}")
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             if (node.isDirectory) {
-                IconButton(onClick = { onZoom(node) }) { Icon(Icons.Filled.ZoomIn, "Zoom in") }
+                FilledIconButton(onClick = { onZoom(node) }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Filled.ZoomIn, "Zoom in") }
             }
-            IconButton(onClick = { onMore(node) }) { Icon(Icons.Filled.MoreVert, "Details and actions") }
+            IconButton(onClick = { onMore(node) }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Filled.MoreVert, "Details and actions") }
         }
     }
 }

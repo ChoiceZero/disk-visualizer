@@ -5,6 +5,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,6 +34,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
@@ -40,15 +42,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -64,7 +67,6 @@ import dev.diskvisualizer.TreeSort
 import dev.diskvisualizer.analysis.FileQuery
 import dev.diskvisualizer.analysis.FolderSearch
 import dev.diskvisualizer.model.Node
-import dev.diskvisualizer.model.formatCount
 import dev.diskvisualizer.model.formatFiles
 import dev.diskvisualizer.model.formatFolders
 import dev.diskvisualizer.model.formatPercent
@@ -267,7 +269,7 @@ private fun TreeHeader(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TreeRowItem(
     row: TreeRow,
@@ -285,9 +287,11 @@ private fun TreeRowItem(
     Row(
         Modifier
             .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 1.dp)
+            .clip(MaterialTheme.shapes.large)
             .background(bg)
             .combinedClickable(onClick = onSelect, onLongClick = onLongPress, onDoubleClick = onToggle)
-            .padding(start = (4 + 14 * row.depth.coerceAtMost(12)).dp, end = 16.dp)
+            .padding(start = (14 * row.depth.coerceAtMost(12)).dp, end = 12.dp)
             .height(56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -300,11 +304,12 @@ private fun TreeRowItem(
         } else {
             Spacer(Modifier.width(40.dp))
         }
-        Icon(
+        ShapedIcon(
             if (n.unreadable) Icons.Filled.Lock else iconFor(n),
-            null,
-            tint = if (n.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(22.dp),
+            shape = if (n.isDirectory) MaterialShapes.Cookie6Sided else MaterialShapes.Square,
+            container = if (n.isDirectory) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+            content = if (n.isDirectory) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            size = 36.dp,
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -319,7 +324,8 @@ private fun TreeRowItem(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LinearProgressIndicator(
                     progress = { share },
-                    modifier = Modifier.width(56.dp).height(4.dp),
+                    modifier = Modifier.width(56.dp).height(6.dp),
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     drawStopIndicator = {},
                     gapSize = 0.dp,
                 )
@@ -346,12 +352,12 @@ private fun TreeRowItem(
     }
 }
 
-/** A small square in a file type's treemap color. */
+/** A small dot in a file type's treemap color. */
 @Composable
 fun ColorSwatch(color: Int, modifier: Modifier = Modifier) {
     Box(
         modifier
             .size(14.dp)
-            .background(Color(color), MaterialTheme.shapes.extraSmall),
+            .background(Color(color), CircleShape),
     )
 }
