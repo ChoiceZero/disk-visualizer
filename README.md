@@ -17,12 +17,13 @@ color on Android 12+).
 
 | Feature | |
 |---|---|
-| **Treemap** | Every file is a square whose area matches its size, colored by file type and shaded with cushions so nested folders stand out. The main folders of the current view get a colored border (both can be turned off in Settings). Tap a tile to identify it, double-tap to zoom into its folder, long-press for actions. Breadcrumbs and Back zoom out |
+| **Treemap** | Every file is a square whose area matches its size, colored by file type and shaded with cushions so nested folders stand out. The main folders of the current view get a rounded, colored border with their name, in a gap of their own so it hides no files (both can be turned off in Settings). Tap a tile to identify it, double-tap to zoom into its folder, long-press for actions. Breadcrumbs and Back zoom out |
 | **Tree** | The folder tree with sizes, share of the parent folder and file counts. Sort by size, name, file count or date. Search finds folders by name (`cache`, `*backup*`, `/DCIM/`) and opens the tree down to them. Selecting in the treemap expands and scrolls the tree to the item |
 | **Files** | A sheet with every file, largest first, with search: substrings (`whatsapp`), wildcards (`*.mp4`, `IMG_????.jpg`) and paths (`/DCIM/`) |
 | **Types** | Space used per file extension with its treemap color. Tap one to highlight its files in the treemap |
 | **Actions** | Open, share, copy path, rescan a folder, delete files and folders (totals update in place) |
 | **Export** | Save the whole scan as CSV (path, type, size, size on disk, modified, file and folder counts) |
+| **Themes** | System, light or dark, in your wallpaper's colors (Android 12+) or one of eight palettes: violet, blue, teal, green, amber, red, pink or mono |
 | **Volumes** | Internal storage, SD cards and USB drives, or any single folder |
 | **Updates** | About (in the ⋮ menu) checks GitHub for a newer release. Stable installs see releases; pre-release installs also see pre-releases |
 
@@ -67,8 +68,10 @@ of the home screen. Scans then go through a small service that Shizuku starts as
 which can read those folders. If Shizuku stops, scans fall back to the app's own access.
 
 With Shizuku connected the home screen also lists **Through Shizuku** shortcuts: `Android/data` and
-`Android/obb` of every volume, the system partitions (`/system`, `/vendor`, `/product`, …), the
-shell's `/data/local/tmp`, and all of `/data` when Shizuku runs as root. Only folders that turn out
+`Android/obb` of every volume, the system partitions (`/system`, `/vendor`, `/product`, the kernel
+module partitions, `/oem`, …) and any other partition the device mounts at the top level (such as an
+OEM's `/my_product` or `/prism`), the shell's `/data/local/tmp`, the ANR traces in `/data/anr`, and
+all of `/data` when Shizuku runs as root. Only folders that turn out
 to be readable on your device are shown. **Scan a folder** can open these folders too, and
 rescanning or deleting inside them goes through Shizuku as well.
 

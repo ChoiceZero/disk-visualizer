@@ -72,4 +72,25 @@ class TreemapTest {
         val empty = tree(mapOf("empty" to emptyMap<String, Any>()))
         assertNull(TreemapLayout.build(empty, 100, 100).top)
     }
+
+    @Test
+    fun framedFoldersKeepTheirFilesInsideTheGutter() {
+        val frame = 4f
+        val layout = TreemapLayout.build(root, 400, 200, frame)
+        val top = layout.top!!
+        val framed = top.children!!.filter { it.content != null }
+        assertEquals(setOf("DCIM", "Movies"), framed.map { it.node!!.name }.toSet())
+        for (f in framed) {
+            val c = f.content!!
+            assertEquals(f.box.x + frame, c.x, 1e-3f)
+            assertEquals(f.box.w - 2 * frame, c.w, 1e-3f)
+            for (leaf in leaves(f)) {
+                val b = leaf.box
+                assertTrue("$b inside $c", b.x >= c.x - 1e-3f && b.y >= c.y - 1e-3f && b.right <= c.right + 1e-3f && b.bottom <= c.bottom + 1e-3f)
+            }
+        }
+        // Files directly in the view and the default layout have no frame.
+        assertNull(top.children!!.single { it.node!!.name == "notes.txt" }.content)
+        assertTrue(TreemapLayout.build(root, 400, 200).top!!.children!!.all { it.content == null })
+    }
 }

@@ -9,13 +9,16 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings as SystemSettings
+import android.graphics.Color
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +34,7 @@ import dev.diskvisualizer.ui.HomeScreen
 import dev.diskvisualizer.ui.ResultsScreen
 import dev.diskvisualizer.ui.ScanningScreen
 import dev.diskvisualizer.ui.SettingsDialog
+import dev.diskvisualizer.ui.isDark
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -42,7 +46,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            DiskVisualizerTheme(dynamicColor = vm.settings.dynamicColor) {
+            val dark = isDark(vm.settings.themeMode)
+            // The status and navigation bar icons follow the app's theme, not just the system's.
+            DisposableEffect(dark) {
+                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                onDispose {}
+            }
+            DiskVisualizerTheme(mode = vm.settings.themeMode, palette = vm.settings.palette) {
                 App(vm)
             }
         }

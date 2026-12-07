@@ -6,15 +6,44 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 
+/** Light or dark, or whatever the system uses. */
+enum class ThemeMode(val label: String) {
+    System("System"),
+    Light("Light"),
+    Dark("Dark"),
+}
+
+/** The colors of the app: the wallpaper's (Android 12+), the default violet, or one built from a seed color. */
+enum class ThemePalette(val label: String, val seed: Long?) {
+    Wallpaper("Wallpaper", null),
+    Default("Violet", 0xFF6750A4),
+    Blue("Blue", 0xFF1F6FD1),
+    Teal("Teal", 0xFF00897B),
+    Green("Green", 0xFF3B8132),
+    Amber("Amber", 0xFFE08A00),
+    Red("Red", 0xFFD0332B),
+    Pink("Pink", 0xFFC2185B),
+    Mono("Mono", 0xFF5F6368),
+}
+
 /** User preferences, persisted in SharedPreferences and observable from Compose. */
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     var cushion by mutableStateOf(prefs.getBoolean(KEY_CUSHION, true))
         private set
-    var dynamicColor by mutableStateOf(prefs.getBoolean(KEY_DYNAMIC, true))
-        private set
     var folderBorders by mutableStateOf(prefs.getBoolean(KEY_FOLDER_BORDERS, true))
+        private set
+    var themeMode by mutableStateOf(
+        prefs.getString(KEY_MODE, null)?.let { n -> ThemeMode.entries.firstOrNull { it.name == n } } ?: ThemeMode.System,
+    )
+        private set
+
+    // Before palettes there was only a dynamic color switch: on means Wallpaper, off means Default.
+    var palette by mutableStateOf(
+        prefs.getString(KEY_PALETTE, null)?.let { n -> ThemePalette.entries.firstOrNull { it.name == n } }
+            ?: if (prefs.getBoolean(KEY_DYNAMIC, true)) ThemePalette.Wallpaper else ThemePalette.Default,
+    )
         private set
 
     fun updateFolderBorders(value: Boolean) {
@@ -27,14 +56,21 @@ class Settings(context: Context) {
         prefs.edit { putBoolean(KEY_CUSHION, value) }
     }
 
-    fun updateDynamicColor(value: Boolean) {
-        dynamicColor = value
-        prefs.edit { putBoolean(KEY_DYNAMIC, value) }
+    fun updateThemeMode(value: ThemeMode) {
+        themeMode = value
+        prefs.edit { putString(KEY_MODE, value.name) }
+    }
+
+    fun updatePalette(value: ThemePalette) {
+        palette = value
+        prefs.edit { putString(KEY_PALETTE, value.name) }
     }
 
     private companion object {
         const val KEY_CUSHION = "cushion"
         const val KEY_DYNAMIC = "dynamic_color"
         const val KEY_FOLDER_BORDERS = "folder_borders"
+        const val KEY_MODE = "theme_mode"
+        const val KEY_PALETTE = "theme_palette"
     }
 }

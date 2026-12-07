@@ -8,6 +8,7 @@ lifecycle = "2.11.1"
 coroutines = "1.11.0"
 junit = "4.13.2"
 shizuku = "13.1.5"
+material-color-utilities = "6.0.0"
 
 android-compileSdk = "37"
 android-compileSdkMinor = "2"
@@ -30,6 +31,7 @@ kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutine
 junit = { module = "junit:junit", version.ref = "junit" }
 shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
 shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
+material-color-utilities = { module = "com.materialkolor:material-color-utilities", version.ref = "material-color-utilities" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
