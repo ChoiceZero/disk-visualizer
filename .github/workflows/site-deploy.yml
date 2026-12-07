@@ -1,0 +1,41 @@
+# Publishes the marketing site to GitHub Pages: on every push to main that touches it, and after
+# each Release or Pre-release run so the download buttons point at the newest APK.
+name: Deploy site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - assets/**
+      - .github/workflows/site-*.yml
+  workflow_run:
+    workflows: [Release, Pre-release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time; a newer one waits rather than cancelling a deploy in progress.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    uses: ./.github/workflows/site-build.yml
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
