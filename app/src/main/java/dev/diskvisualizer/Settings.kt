@@ -14,6 +14,13 @@ class Settings(context: Context) {
         private set
     var dynamicColor by mutableStateOf(prefs.getBoolean(KEY_DYNAMIC, true))
         private set
+    var folderBorders by mutableStateOf(prefs.getBoolean(KEY_FOLDER_BORDERS, true))
+        private set
+
+    fun updateFolderBorders(value: Boolean) {
+        folderBorders = value
+        prefs.edit { putBoolean(KEY_FOLDER_BORDERS, value) }
+    }
 
     fun updateCushion(value: Boolean) {
         cushion = value
@@ -28,5 +35,6 @@ class Settings(context: Context) {
     private companion object {
         const val KEY_CUSHION = "cushion"
         const val KEY_DYNAMIC = "dynamic_color"
+        const val KEY_FOLDER_BORDERS = "folder_borders"
     }
 }

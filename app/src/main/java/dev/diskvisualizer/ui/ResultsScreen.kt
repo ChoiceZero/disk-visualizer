@@ -134,6 +134,7 @@ fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () ->
                             version = version,
                             analysis = analysis,
                             cushion = vm.settings.cushion,
+                            folderBorders = vm.settings.folderBorders,
                             highlightExtension = vm.highlightExtension,
                             selected = vm.selected,
                             onSelect = { vm.select(it, reveal = true) },
@@ -143,7 +144,7 @@ fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () ->
                                 .fillMaxWidth()
                                 .weight(1f)
                                 .padding(horizontal = 8.dp)
-                                .clip(MaterialTheme.shapes.medium),
+                                .clip(MaterialTheme.shapes.large),
                         )
                         Selection(vm.selected, onZoom = vm::zoom, onMore = { sheetNode = it })
                     }
