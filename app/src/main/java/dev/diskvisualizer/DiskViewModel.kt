@@ -26,6 +26,7 @@ import dev.diskvisualizer.shizuku.ShizukuAccess
 import dev.diskvisualizer.shizuku.ShizukuState
 import dev.diskvisualizer.update.UpdateState
 import dev.diskvisualizer.update.checkForUpdate
+import dev.diskvisualizer.update.includePrereleases
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -74,10 +75,23 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
     var update by mutableStateOf<UpdateState>(UpdateState.Idle)
         private set
 
+    private var updateJob: Job? = null
+
+    /** Whether update checks offer pre-releases, for an app at [currentVersion]. */
+    fun includePrereleases(currentVersion: String) = includePrereleases(settings.prereleaseUpdates, currentVersion)
+
+    /** Switches between pre-release and stable updates; an earlier result is for the other channel, so it is dropped. */
+    fun setPrereleaseUpdates(value: Boolean) {
+        settings.updatePrereleaseUpdates(value)
+        updateJob?.cancel()
+        update = UpdateState.Idle
+    }
+
     fun checkForUpdates(currentVersion: String) {
         if (update == UpdateState.Checking) return
         update = UpdateState.Checking
-        viewModelScope.launch { update = checkForUpdate(currentVersion) }
+        val prereleases = includePrereleases(currentVersion)
+        updateJob = viewModelScope.launch { update = checkForUpdate(currentVersion, prereleases) }
     }
 
     /** Shows the home screen even when a scan result exists. */
