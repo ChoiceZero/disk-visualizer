@@ -21,14 +21,18 @@ private val APP = setOf("apk", "apks", "xapk", "apkm", "obb", "aab", "so", "dex"
 private val DOC = setOf("pdf", "doc", "docx", "txt", "md", "odt", "xls", "xlsx", "ppt", "pptx", "csv", "epub", "rtf", "log")
 private val CODE = setOf("json", "xml", "html", "js", "kt", "java", "py", "sh", "db", "sqlite", "yml", "yaml", "css")
 
-fun iconFor(node: Node): ImageVector = if (node.isDirectory) Icons.Filled.Folder else iconForExtension(node.extension)
+fun iconFor(node: Node): ImageVector = when {
+    node.isVirtual -> Icons.Filled.Android
+    node.isDirectory -> Icons.Filled.Folder
+    else -> iconForExtension(node.extension)
+}
 
 fun iconForExtension(ext: String): ImageVector = when (ext) {
     in IMAGE -> Icons.Filled.Image
     in VIDEO -> Icons.Filled.Movie
     in AUDIO -> Icons.Filled.MusicNote
     in ARCHIVE -> Icons.Filled.Archive
-    in APP -> Icons.Filled.Android
+    in APP, Node.APP_STORAGE -> Icons.Filled.Android
     in DOC -> Icons.Filled.Description
     in CODE -> Icons.Filled.Code
     else -> Icons.AutoMirrored.Filled.InsertDriveFile
@@ -36,6 +40,7 @@ fun iconForExtension(ext: String): ImageVector = when (ext) {
 
 fun describeExtension(ext: String): String = when (ext) {
     "" -> "No extension"
+    Node.APP_STORAGE -> "Code, data and cache"
     in IMAGE -> "Image"
     in VIDEO -> "Video"
     in AUDIO -> "Audio"

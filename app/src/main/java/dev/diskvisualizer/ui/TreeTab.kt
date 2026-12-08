@@ -261,7 +261,8 @@ private fun TreeHeader(
         }
         if (search == null && wholeVolume && hidden > 0 && v.path.startsWith("/storage")) {
             Text(
-                "${formatSize(v.freeBytes)} free · ${formatSize(hidden)} used by the system and app data that can't be read",
+                "${formatSize(v.freeBytes)} free · ${formatSize(hidden)} used by " +
+                    if (root.children.any { it.appPackage == "" }) "the system" else "the system and app data that can't be read",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

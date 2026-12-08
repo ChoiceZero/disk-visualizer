@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
@@ -86,9 +87,11 @@ fun HomeScreen(
     hasResults: Boolean,
     shizuku: ShizukuState,
     shizukuFolders: List<Volume>,
+    appStorage: Boolean,
     listFolder: (String) -> List<Entry>?,
     onRequestPermission: () -> Unit,
     onRequestShizuku: () -> Unit,
+    onRequestAppStorage: () -> Unit,
     onScan: (Volume) -> Unit,
     onOpenResults: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -150,7 +153,7 @@ fun HomeScreen(
                 // Every volume and Shizuku folder in one tree and treemap.
                 val everything = volumes.size + shizukuFolders.size > 1
                 val first = if (everything) 1 else 0
-                val count = first + if (withShizuku) 2 else 1
+                val count = first + (if (withShizuku) 2 else 1) + 1
                 Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                     if (everything) {
                         SegmentedListItem(
@@ -181,6 +184,7 @@ fun HomeScreen(
                         trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
                     ) { Text("Scan a folder") }
                     if (withShizuku) ShizukuItem(shizuku, onRequestShizuku, ListItemDefaults.segmentedShapes(first + 1, count))
+                    AppStorageItem(appStorage, onRequestAppStorage, ListItemDefaults.segmentedShapes(count - 1, count))
                 }
             }
             if (Build.VERSION.SDK_INT >= 30 && shizuku == ShizukuState.Ready && shizukuFolders.isNotEmpty()) {
@@ -300,6 +304,41 @@ private fun ShizukuItem(state: ShizukuState, onRequest: () -> Unit, shapes: List
             null
         },
     ) { Text(title) }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AppStorageItem(granted: Boolean, onRequest: () -> Unit, shapes: ListItemShapes) {
+    SegmentedListItem(
+        onClick = { if (!granted) onRequest() },
+        shapes = shapes,
+        colors = groupColors(),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.testTag("app-storage"),
+        leadingContent = {
+            ShapedIcon(
+                Icons.Filled.Android,
+                shape = if (granted) MaterialShapes.SoftBurst else MaterialShapes.Pentagon,
+                container = if (granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
+                content = if (granted) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        },
+        supportingContent = {
+            Text(
+                if (granted) {
+                    "Scans of internal storage list every app's code, data and cache"
+                } else {
+                    "Apps keep most of their data where no app can look. Allow usage access and scans of " +
+                        "internal storage list every app's code, data and cache."
+                },
+            )
+        },
+        trailingContent = if (granted) {
+            null
+        } else {
+            { Button(onClick = onRequest, shapes = ButtonDefaults.shapes(), modifier = Modifier.testTag("app-storage-allow")) { Text("Allow") } }
+        },
+    ) { Text(if (granted) "Installed apps included" else "Include installed apps") }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

@@ -25,7 +25,8 @@ color on Android 12+).
 | **Export** | Save the whole scan as CSV (path, type, size, size on disk, modified, file and folder counts) |
 | **Themes** | System, light or dark, in your wallpaper's colors (Android 12+) or one of eight palettes: violet, blue, teal, green, amber, red, pink or mono |
 | **Volumes** | Internal storage, SD cards and USB drives, or any single folder |
-| **Updates** | About (in the ⋮ menu) checks GitHub for a newer release. Stable installs see releases; pre-release installs also see pre-releases |
+| **Apps** | With usage access, scans of internal storage add an *Installed apps* folder: every app's code, data and cache, which live where no app can list files. Its details open the app's settings page, where they can be cleared |
+| **Updates** | About (in the ⋮ menu) checks GitHub for a newer release. Stable installs see releases; pre-release installs also see pre-releases. [Obtainium](#download) works too |
 
 A floating toolbar switches between Tree, Files and Types, with Rescan as its side button. The
 layout adapts to the screen: treemap above the panel in portrait, side by side in landscape and on
@@ -47,7 +48,14 @@ tablets.
 
 ## Download
 
-Get the latest APK from the [Releases](https://github.com/ChoiceZero/disk-visualizer/releases) page
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522dev.diskvisualizer%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252FChoiceZero%252Fdisk-visualizer%2522%252C%2522author%2522%253A%2522ChoiceZero%2522%252C%2522name%2522%253A%2522Disk%2520Visualizer%2522%252C%2522preferredApkIndex%2522%253A0%252C%2522additionalSettings%2522%253A%2522%257B%255C%2522includePrereleases%255C%2522%253Afalse%257D%2522%257D"><img src="assets/badges/obtainium.png" height="62" alt="Get it on Obtainium"></a>
+
+With [Obtainium](https://github.com/ImranR98/Obtainium), the badge above adds Disk Visualizer and keeps it
+up to date from the GitHub releases. It follows stable releases; to get pre-releases as well, add it with
+[this link](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522dev.diskvisualizer%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252FChoiceZero%252Fdisk-visualizer%2522%252C%2522author%2522%253A%2522ChoiceZero%2522%252C%2522name%2522%253A%2522Disk%2520Visualizer%2522%252C%2522preferredApkIndex%2522%253A0%252C%2522additionalSettings%2522%253A%2522%257B%255C%2522includePrereleases%255C%2522%253Atrue%257D%2522%257D) instead. Release tags match the app's version (`v0.0.2` is version `0.0.2`) and every
+release holds a single APK, so Obtainium needs no extra settings.
+
+Or get the latest APK from the [Releases](https://github.com/ChoiceZero/disk-visualizer/releases) page
 and install it on a device running **Android 8.0 (API 26) or newer**. Releases are signed with a
 permanent key, so newer versions install over older ones. Its certificate's SHA-256 fingerprint is
 
@@ -75,6 +83,15 @@ all of `/data` when Shizuku runs as root. Only folders that turn out
 to be readable on your device are shown. **Scan a folder** can open these folders too, and
 rescanning or deleting inside them goes through Shizuku as well.
 
+Apps keep most of their bytes in `/data/app` and `/data/data`, which no app can list, not even with
+Shizuku. Android reports each app's totals to apps with **usage access**, so tap **Allow** on *Include
+installed apps* on the home screen: with Shizuku connected it turns usage access on right away (through
+the shell's `appops`), otherwise it opens the usage access settings. Scans of internal storage, and
+*Scan everything*, then show an **Installed apps** folder with each app's *App* (APKs and compiled
+code), *Data* and *Cache*. What the scan already counted in the app's `Android/data` and
+`Android/media` folders is left out, so nothing is counted twice. The app also asks to see all
+installed apps (`QUERY_ALL_PACKAGES`) for this list.
+
 Scans, statistics and exports all stay on the device. The app goes online only when you tap
 **Check for updates** on the About screen, to read the release list from GitHub.
 
@@ -98,8 +115,8 @@ Needs JDK 17+ and the Android SDK (compile SDK 37.2).
 
 The debug APK lands in `app/build/outputs/apk/debug/app-debug.apk`.
 
-Unit tests cover the treemap layout and rendering, scanner, file-type analysis, search, CSV export
-and tree edits:
+Unit tests cover the treemap layout and rendering, scanner, file-type analysis, search, CSV export,
+tree edits and the installed apps' storage:
 
 ```sh
 ./gradlew :app:testDebugUnitTest
@@ -117,7 +134,7 @@ export ANDROID_KEYSTORE_PATH=/path/to/release.jks ANDROID_KEYSTORE_PASSWORD=… 
 
 ```
 app/src/main/java/dev/diskvisualizer/
-├── scan/       parallel scanner, volume discovery, lstat and NIO listers
+├── scan/       parallel scanner, volume discovery, lstat and NIO listers, installed apps' storage
 ├── shizuku/    Shizuku connection and the list service it runs (Android/data, Android/obb)
 ├── model/      node tree and size formatting
 ├── analysis/   file-type stats, search, CSV export, tree edits

@@ -104,8 +104,11 @@ private fun App(vm: DiskViewModel) {
             hasResults = vm.session != null,
             shizuku = vm.shizuku.state,
             shizukuFolders = vm.shizukuFolders,
+            appStorage = vm.appStorageAccess,
             listFolder = { vm.files.list(it) },
             onRequestShizuku = vm.shizuku::requestPermission,
+            // Shizuku can grant usage access at once; otherwise the user turns it on in Settings.
+            onRequestAppStorage = { vm.requestAppStorageAccess { requestUsageAccess(context) } },
             onRequestPermission = {
                 if (Build.VERSION.SDK_INT >= 30) {
                     requestAllFilesAccess(context)
@@ -135,6 +138,15 @@ private fun App(vm: DiskViewModel) {
 
 private fun appVersion(context: Context): String =
     context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unknown"
+
+private fun requestUsageAccess(context: Context) {
+    val app = Intent(SystemSettings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${context.packageName}"))
+    try {
+        context.startActivity(app)
+    } catch (_: Exception) {
+        context.startActivity(Intent(SystemSettings.ACTION_USAGE_ACCESS_SETTINGS))
+    }
+}
 
 private fun requestAllFilesAccess(context: Context) {
     val app = Intent(SystemSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
