@@ -94,6 +94,8 @@ private fun App(vm: DiskViewModel) {
         aboutOpen -> AboutScreen(
             version = version,
             update = vm.update,
+            prereleases = vm.includePrereleases(version),
+            onPrereleasesChange = vm::setPrereleaseUpdates,
             onCheckForUpdates = { vm.checkForUpdates(version) },
             onBack = { aboutOpen = false },
         )

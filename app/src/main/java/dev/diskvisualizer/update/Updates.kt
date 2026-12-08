@@ -41,12 +41,16 @@ data class AppVersion(val major: Int, val minor: Int, val patch: Int, val build:
 }
 
 /**
- * The newest release that is newer than [current], or null. Pre-releases count only when the
- * installed version is itself a pre-release, so stable installs stay on stable releases.
+ * Whether update checks offer pre-releases: the user's [choice] when they made one, otherwise
+ * whatever kind of version is [installed], so stable installs stay on stable releases by default.
  */
-fun newestUpdate(current: AppVersion, releases: List<Release>): Pair<Release, AppVersion>? =
+fun includePrereleases(choice: Boolean?, installed: String): Boolean =
+    choice ?: (AppVersion.parse(installed)?.isPrerelease ?: true)
+
+/** The newest release that is newer than [current], or null. Pre-releases count only with [includePrereleases]. */
+fun newestUpdate(current: AppVersion, releases: List<Release>, includePrereleases: Boolean): Pair<Release, AppVersion>? =
     releases
-        .filter { current.isPrerelease || !it.prerelease }
+        .filter { includePrereleases || !it.prerelease }
         .mapNotNull { r -> AppVersion.parse(r.tag)?.let { r to it } }
         .filter { (_, v) -> v > current }
         .maxByOrNull { (_, v) -> v }
@@ -60,7 +64,7 @@ sealed interface UpdateState {
 }
 
 /** Asks GitHub for the published releases and compares them with [currentVersion]. */
-suspend fun checkForUpdate(currentVersion: String): UpdateState = withContext(Dispatchers.IO) {
+suspend fun checkForUpdate(currentVersion: String, includePrereleases: Boolean): UpdateState = withContext(Dispatchers.IO) {
     val current = AppVersion.parse(currentVersion) ?: AppVersion(0, 0, 0, 0)
     try {
         val conn = URL(RELEASES_API).openConnection() as HttpURLConnection
@@ -76,7 +80,7 @@ suspend fun checkForUpdate(currentVersion: String): UpdateState = withContext(Di
             val releases = (0 until json.length()).map { json.getJSONObject(it) }
                 .filterNot { it.optBoolean("draft") }
                 .map { Release(it.getString("tag_name"), it.getString("html_url"), it.optBoolean("prerelease")) }
-            newestUpdate(current, releases)
+            newestUpdate(current, releases, includePrereleases)
                 ?.let { (release, version) -> UpdateState.Available(version, release.url) }
                 ?: UpdateState.UpToDate
         } finally {

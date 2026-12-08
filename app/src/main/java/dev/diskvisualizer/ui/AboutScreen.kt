@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -42,6 +43,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.toShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.TopAppBar
@@ -54,6 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.diskvisualizer.R
 import dev.diskvisualizer.update.RELEASES_URL
@@ -62,7 +65,14 @@ import dev.diskvisualizer.update.UpdateState
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun AboutScreen(version: String, update: UpdateState, onCheckForUpdates: () -> Unit, onBack: () -> Unit) {
+fun AboutScreen(
+    version: String,
+    update: UpdateState,
+    prereleases: Boolean,
+    onPrereleasesChange: (Boolean) -> Unit,
+    onCheckForUpdates: () -> Unit,
+    onBack: () -> Unit,
+) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
     val open = { url: String -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -97,7 +107,7 @@ fun AboutScreen(version: String, update: UpdateState, onCheckForUpdates: () -> U
                     modifier = Modifier.testTag("version"),
                 )
             }
-            UpdateCard(update, onCheckForUpdates, onDownload = open)
+            UpdateCard(update, prereleases, onPrereleasesChange, onCheckForUpdates, onDownload = open)
             SectionHeader("Project")
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                 Link(0, Icons.Filled.Code, "Source code", "github.com/ChoiceZero/disk-visualizer") { open(REPO_URL) }
@@ -131,7 +141,13 @@ fun AboutScreen(version: String, update: UpdateState, onCheckForUpdates: () -> U
 }
 
 @Composable
-private fun UpdateCard(update: UpdateState, onCheck: () -> Unit, onDownload: (String) -> Unit) {
+private fun UpdateCard(
+    update: UpdateState,
+    prereleases: Boolean,
+    onPrereleasesChange: (Boolean) -> Unit,
+    onCheck: () -> Unit,
+    onDownload: (String) -> Unit,
+) {
     val available = update is UpdateState.Available
     Card(
         shape = MaterialTheme.shapes.extraLarge,
@@ -140,9 +156,9 @@ private fun UpdateCard(update: UpdateState, onCheck: () -> Unit, onDownload: (St
     ) {
         Column(Modifier.padding(bottom = 16.dp)) {
             val (icon, title, detail) = when (update) {
-                UpdateState.Idle -> Triple(Icons.Filled.SystemUpdate, "Updates", "Check GitHub for a newer version")
-                UpdateState.Checking -> Triple(Icons.Filled.SystemUpdate, "Checking for updates…", "Asking GitHub for the latest release")
-                UpdateState.UpToDate -> Triple(Icons.Filled.CheckCircle, "You're up to date", "This is the newest version")
+                UpdateState.Idle -> Triple(Icons.Filled.SystemUpdate, "Updates", "Check GitHub for a newer ${if (prereleases) "version" else "stable release"}")
+                UpdateState.Checking -> Triple(Icons.Filled.SystemUpdate, "Checking for updates…", "Asking GitHub for the latest ${if (prereleases) "version" else "stable release"}")
+                UpdateState.UpToDate -> Triple(Icons.Filled.CheckCircle, "You're up to date", if (prereleases) "This is the newest version" else "No newer stable release yet")
                 is UpdateState.Available -> Triple(Icons.Filled.NewReleases, "Update available", "Version ${update.version} is ready to download")
                 is UpdateState.Failed -> Triple(Icons.Filled.ErrorOutline, "Couldn't check for updates", update.reason)
             }
@@ -165,6 +181,19 @@ private fun UpdateCard(update: UpdateState, onCheck: () -> Unit, onDownload: (St
                     }
                 },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
+            ListItem(
+                headlineContent = { Text("Include pre-releases") },
+                supportingContent = { Text("Get test builds before they become stable releases") },
+                trailingContent = { Switch(checked = prereleases, onCheckedChange = null) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier
+                    .toggleable(
+                        value = prereleases,
+                        role = Role.Switch,
+                        onValueChange = onPrereleasesChange,
+                    )
+                    .testTag("prereleases"),
             )
             if (available) {
                 Button(

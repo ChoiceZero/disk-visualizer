@@ -46,6 +46,17 @@ class Settings(context: Context) {
     )
         private set
 
+    /** Whether update checks offer pre-releases; null until the user picks, see [dev.diskvisualizer.update.includePrereleases]. */
+    var prereleaseUpdates by mutableStateOf(
+        if (prefs.contains(KEY_PRERELEASE_UPDATES)) prefs.getBoolean(KEY_PRERELEASE_UPDATES, false) else null,
+    )
+        private set
+
+    fun updatePrereleaseUpdates(value: Boolean) {
+        prereleaseUpdates = value
+        prefs.edit { putBoolean(KEY_PRERELEASE_UPDATES, value) }
+    }
+
     fun updateFolderBorders(value: Boolean) {
         folderBorders = value
         prefs.edit { putBoolean(KEY_FOLDER_BORDERS, value) }
@@ -72,5 +83,6 @@ class Settings(context: Context) {
         const val KEY_FOLDER_BORDERS = "folder_borders"
         const val KEY_MODE = "theme_mode"
         const val KEY_PALETTE = "theme_palette"
+        const val KEY_PRERELEASE_UPDATES = "prerelease_updates"
     }
 }

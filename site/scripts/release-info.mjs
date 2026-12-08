@@ -1,5 +1,5 @@
-// Writes src/release.json: the newest release (pre-releases included, like the app's own update
-// check on pre-release installs) and its APK, so the download button links straight to the file.
+// Writes src/release.json: the newest release (pre-releases included, like the app's update
+// check with "Include pre-releases" on) and its APK, so the download button links straight to the file.
 // Never fails the build: without network it falls back to the releases page.
 import { writeFileSync } from 'node:fs';
 

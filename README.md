@@ -26,7 +26,7 @@ color on Android 12+).
 | **Themes** | System, light or dark, in your wallpaper's colors (Android 12+) or one of eight palettes: violet, blue, teal, green, amber, red, pink or mono |
 | **Volumes** | Internal storage, SD cards and USB drives, or any single folder |
 | **Apps** | With usage access, scans of internal storage add an *Installed apps* folder: every app's code, data and cache, which live where no app can list files. Its details open the app's settings page, where they can be cleared |
-| **Updates** | About (in the ⋮ menu) checks GitHub for a newer release. Stable installs see releases; pre-release installs also see pre-releases. [Obtainium](#download) works too |
+| **Updates** | About (in the ⋮ menu) checks GitHub for a newer release. An "Include pre-releases" switch picks the channel; it starts on for pre-release installs and off for stable ones. [Obtainium](#download) works too |
 
 A floating toolbar switches between Tree, Files and Types, with Rescan as its side button. The
 layout adapts to the screen: treemap above the panel in portrait, side by side in landscape and on
