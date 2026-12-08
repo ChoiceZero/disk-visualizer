@@ -30,6 +30,15 @@ class Node(
     /** True when the folder could not be listed (permission denied, I/O error). */
     var unreadable: Boolean = false
 
+    /**
+     * Set on nodes that stand for an installed app's storage as Android reports it, rather than
+     * real files: the app's package name, or "" for the folder of all apps. They have no real path,
+     * so they can't be opened, shared, rescanned or deleted.
+     */
+    var appPackage: String? = null
+
+    val isVirtual: Boolean get() = appPackage != null
+
     /** Sorted by size, largest first. */
     @Volatile
     var children: List<Node> = emptyList()
@@ -53,7 +62,11 @@ class Node(
 
     /** Lowercase extension without the dot, or "" for folders and files without one. */
     val extension: String
-        get() = if (isDirectory) "" else extensionOf(name)
+        get() = when {
+            isDirectory -> ""
+            isVirtual -> APP_STORAGE
+            else -> extensionOf(name)
+        }
 
     val depth: Int
         get() {
@@ -119,6 +132,9 @@ class Node(
     override fun toString() = "Node($name, $size)"
 
     companion object {
+        /** The [extension] of an app's storage (its code, data and cache), so file types keep it apart. */
+        const val APP_STORAGE = "app storage"
+
         val BY_SIZE: Comparator<Node> = compareByDescending<Node> { it.size }.thenBy { it.name }
 
         fun extensionOf(name: String): String {

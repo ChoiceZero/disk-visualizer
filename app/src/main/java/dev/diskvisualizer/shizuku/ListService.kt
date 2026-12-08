@@ -41,4 +41,13 @@ class ListService : IListService.Stub() {
     override fun modified(path: String): Long = files.modified(path) ?: -1
 
     override fun delete(path: String): Boolean = files.delete(path)
+
+    override fun grantUsageAccess(packageName: String): Boolean = try {
+        ProcessBuilder("appops", "set", packageName, "GET_USAGE_STATS", "allow")
+            .redirectErrorStream(true)
+            .start()
+            .waitFor() == 0
+    } catch (_: Exception) {
+        false
+    }
 }

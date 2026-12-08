@@ -48,6 +48,15 @@ class ShizukuAccess(context: Context) {
     var files: FileAccess? = null
         private set
 
+    private var service: IListService? = null
+
+    /** Grants the app usage access through the shell. Returns false when Shizuku isn't connected or it failed. */
+    fun grantUsageAccess(packageName: String): Boolean = try {
+        service?.grantUsageAccess(packageName) == true
+    } catch (_: Exception) {
+        false
+    }
+
     /** True when Shizuku runs as root, which can read all of /data, not just what the shell can. */
     val isRoot: Boolean
         get() = try {
@@ -67,12 +76,15 @@ class ShizukuAccess(context: Context) {
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             if (binder == null || !binder.pingBinder()) return
-            files = ShizukuFiles(IListService.Stub.asInterface(binder))
+            val s = IListService.Stub.asInterface(binder)
+            service = s
+            files = ShizukuFiles(s)
             update()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
             files = null
+            service = null
             bound = false
             update()
         }
@@ -81,6 +93,7 @@ class ShizukuAccess(context: Context) {
     private val onBinderReceived = Shizuku.OnBinderReceivedListener { update() }
     private val onBinderDead = Shizuku.OnBinderDeadListener {
         files = null
+        service = null
         bound = false
         update()
     }
@@ -119,6 +132,7 @@ class ShizukuAccess(context: Context) {
         if (bound && Shizuku.pingBinder()) Shizuku.unbindUserService(args, connection, true)
         bound = false
         files = null
+        service = null
     }
 
     private companion object {

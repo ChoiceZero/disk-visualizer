@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.diskvisualizer.analysis.Analysis
+import dev.diskvisualizer.model.Node
 import dev.diskvisualizer.model.formatFiles
 import dev.diskvisualizer.model.formatPercent
 import dev.diskvisualizer.model.formatSize
@@ -107,7 +108,7 @@ fun TypesTab(
                         }
                     }
                     Text(formatSize(e.size), style = MaterialTheme.typography.labelLarge)
-                    if (e.extension.isNotEmpty()) {
+                    if (e.extension.isNotEmpty() && e.extension != Node.APP_STORAGE) {
                         IconButton(onClick = { onShowFiles(e.extension) }) {
                             Icon(Icons.AutoMirrored.Filled.List, "Show ${label(e.extension)} files")
                         }
@@ -120,4 +121,8 @@ fun TypesTab(
     }
 }
 
-private fun label(ext: String) = if (ext.isEmpty()) "(none)" else ".$ext"
+private fun label(ext: String) = when (ext) {
+    "" -> "(none)"
+    Node.APP_STORAGE -> "Installed apps"
+    else -> ".$ext"
+}

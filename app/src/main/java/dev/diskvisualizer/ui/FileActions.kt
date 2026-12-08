@@ -5,6 +5,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.core.content.FileProvider
@@ -36,6 +38,11 @@ fun copyPath(context: Context, node: Node) {
     val cm = context.getSystemService(ClipboardManager::class.java)
     cm.setPrimaryClip(ClipData.newPlainText("Path", node.path))
     Toast.makeText(context, "Path copied", Toast.LENGTH_SHORT).show()
+}
+
+/** Opens the system settings page of an installed app, where its cache and data can be cleared. */
+fun openAppInfo(context: Context, packageName: String) {
+    launch(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
 }
 
 private fun launch(context: Context, intent: Intent) {

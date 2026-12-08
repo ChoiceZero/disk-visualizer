@@ -2,6 +2,7 @@ package dev.diskvisualizer
 
 import android.app.Application
 import android.net.Uri
+import android.os.Environment
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -14,6 +15,7 @@ import dev.diskvisualizer.analysis.spliceNode
 import dev.diskvisualizer.analysis.writeCsv
 import dev.diskvisualizer.model.Node
 import dev.diskvisualizer.model.formatCount
+import dev.diskvisualizer.scan.AppStorage
 import dev.diskvisualizer.scan.FileAccess
 import dev.diskvisualizer.scan.LocalFiles
 import dev.diskvisualizer.scan.ScanProgress
@@ -26,6 +28,7 @@ import dev.diskvisualizer.update.UpdateState
 import dev.diskvisualizer.update.checkForUpdate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -116,8 +119,38 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
     var shizukuFolders by mutableStateOf<List<Volume>>(emptyList())
         private set
 
+    /** Whether the app has usage access, so scans of internal storage list every installed app's storage. */
+    var appStorageAccess by mutableStateOf(false)
+        private set
+
     fun refreshVolumes() {
         volumes = Volumes.list(getApplication())
+        appStorageAccess = AppStorage.hasAccess(getApplication())
+    }
+
+    /** Grants usage access through Shizuku when it is connected; otherwise, or if that fails, calls [openSettings]. */
+    fun requestAppStorageAccess(openSettings: () -> Unit) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            // A binder call that waits for the shell's appops command: off the main thread.
+            val granted = withContext(Dispatchers.IO) { shizuku.grantUsageAccess(app.packageName) && AppStorage.hasAccess(app) }
+            appStorageAccess = granted
+            if (!granted) openSettings()
+        }
+    }
+
+    /**
+     * Where a scan of [volume] shows installed apps: under the root of a scan of internal storage, or
+     * of a combined scan that holds it. Null when the scan has no place for them, or reads /data itself.
+     */
+    private fun appsPlacement(volume: Volume): String? {
+        @Suppress("DEPRECATION")
+        val primary = Environment.getExternalStorageDirectory().path
+        return when {
+            volume.parts.isNotEmpty() -> primary.takeIf { primary in volume.parts && volume.parts.none { it == "/data" } }
+            volume.isWholeVolume && volume.path == primary -> primary
+            else -> null
+        }
     }
 
     /** Looks for the folders Shizuku can read; clears them while it isn't connected. */
@@ -155,11 +188,18 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
         scanJob = viewModelScope.launch {
             try {
                 awaitShizuku()
+                // Asked for while the files are scanned: a few hundred apps take a moment.
+                val primary = appsPlacement(volume)
+                val apps = primary?.let { async(Dispatchers.IO) { AppStorage.query(getApplication()) } }
                 val (root, result) = withContext(Dispatchers.Default) {
                     val root = if (volume.parts.isNotEmpty()) {
                         scanner.scanAll(volume.parts, progress) { files.modified(it) ?: 0 }
                     } else {
                         scanner.scan(volume.path, progress, modified = files.modified(volume.path) ?: 0)
+                    }
+                    if (apps != null) {
+                        val shared = if (volume.parts.isEmpty()) root else root.children.firstOrNull { it.path == primary }
+                        AppStorage.addTo(root, apps.await(), shared)
                     }
                     root to Analysis.of(root)
                 }
@@ -230,18 +270,22 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
         filesOpen = true
     }
 
-    fun delete(node: Node) = edit(node, "Deleting ${node.name}…") {
-        if (!files.delete(node.path)) {
-            val replacement = if (node.isDirectory) rescan(node) else null
-            spliceNode(node, replacement ?: node)
-            "Some items in ${node.name} could not be deleted"
-        } else {
-            spliceNode(node, null)
-            "Deleted ${node.name}"
+    fun delete(node: Node) {
+        if (node.isVirtual) return
+        edit(node, "Deleting ${node.name}…") {
+            if (!files.delete(node.path)) {
+                val replacement = if (node.isDirectory) rescan(node) else null
+                spliceNode(node, replacement ?: node)
+                "Some items in ${node.name} could not be deleted"
+            } else {
+                spliceNode(node, null)
+                "Deleted ${node.name}"
+            }
         }
     }
 
     fun refresh(node: Node) {
+        if (node.isVirtual) return
         if (node.parent == null) {
             session?.let { startScan(it.volume) }
             return

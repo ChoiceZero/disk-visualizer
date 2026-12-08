@@ -13,4 +13,8 @@ interface IListService {
 
     // Deletes a file or folder. Returns true when nothing is left.
     boolean delete(String path) = 3;
+
+    // Gives the app usage access (appops GET_USAGE_STATS), so it can read every app's storage totals.
+    // Returns true when the shell accepted it.
+    boolean grantUsageAccess(String packageName) = 4;
 }

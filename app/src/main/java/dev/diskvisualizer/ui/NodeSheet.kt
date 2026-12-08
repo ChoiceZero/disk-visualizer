@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
@@ -80,7 +81,7 @@ fun NodeSheet(
                 Column(Modifier.weight(1f)) {
                     Text(node.name, style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 2)
                     Text(
-                        node.path,
+                        if (node.isVirtual) "Reported by Android for installed apps" else node.path,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -102,7 +103,7 @@ fun NodeSheet(
             }
             // The two main actions as buttons, the rest as a grouped list.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (node.isDirectory) {
+                if (node.isDirectory || node.isVirtual) {
                     MainAction(Icons.Filled.ZoomIn, "Treemap", filled = true, Modifier.weight(1f)) { onZoom(node); onDismiss() }
                     MainAction(Icons.Filled.AccountTree, "Tree", filled = false, Modifier.weight(1f)) { onReveal(node); onDismiss() }
                 } else {
@@ -110,7 +111,13 @@ fun NodeSheet(
                     MainAction(Icons.Filled.Share, "Share", filled = false, Modifier.weight(1f)) { shareFile(context, node) }
                 }
             }
+            val app = node.appPackage
             val actions = buildList<Triple<ImageVector, String, () -> Unit>> {
+                // An app's storage has no real path: its settings page is where to clear it.
+                if (app != null) {
+                    if (app.isNotEmpty()) add(Triple(Icons.Filled.Android, "App info") { openAppInfo(context, app) })
+                    return@buildList
+                }
                 if (node.isDirectory) {
                     add(Triple(Icons.Filled.Refresh, "Rescan folder") { onRefresh(node); onDismiss() })
                 } else {
@@ -119,7 +126,8 @@ fun NodeSheet(
                 }
                 add(Triple(Icons.Filled.ContentCopy, "Copy path") { copyPath(context, node) })
             }
-            val count = actions.size + if (node.parent != null) 1 else 0
+            val deletable = node.parent != null && !node.isVirtual
+            val count = actions.size + if (deletable) 1 else 0
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                 actions.forEachIndexed { i, (icon, label, onClick) ->
                     SegmentedListItem(
@@ -129,7 +137,7 @@ fun NodeSheet(
                         leadingContent = { Icon(icon, null) },
                     ) { Text(label) }
                 }
-                if (node.parent != null) {
+                if (deletable) {
                     SegmentedListItem(
                         onClick = { confirmDelete = true },
                         shapes = ListItemDefaults.segmentedShapes(count - 1, count),

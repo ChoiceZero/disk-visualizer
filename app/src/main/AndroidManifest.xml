@@ -15,6 +15,16 @@
         android:maxSdkVersion="29"
         tools:ignore="ScopedStorage" />
 
+    <!-- Usage access, granted by the user in Settings (or through Shizuku): lets the app read every
+         installed app's storage totals, which live in /data where no app can list files. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- Android 11+: see every installed app, to list its storage. -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+
     <!-- Only used when the user taps "Check for updates" on the About screen. -->
     <uses-permission android:name="android.permission.INTERNET" />
 

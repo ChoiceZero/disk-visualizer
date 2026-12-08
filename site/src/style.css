@@ -1051,3 +1051,6 @@ main > section {
 .toolbar-fab:hover {
   border-radius: 30px;
 }
+.fingerprint p a {
+  color: inherit;
+}
