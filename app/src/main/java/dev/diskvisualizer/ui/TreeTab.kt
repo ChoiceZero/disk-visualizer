@@ -305,13 +305,18 @@ private fun TreeRowItem(
         } else {
             Spacer(Modifier.width(40.dp))
         }
-        ShapedIcon(
-            if (n.unreadable) Icons.Filled.Lock else iconFor(n),
-            shape = if (n.isDirectory) MaterialShapes.Cookie6Sided else MaterialShapes.Square,
-            container = if (n.isDirectory) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-            content = if (n.isDirectory) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-            size = 36.dp,
-        )
+        val pkg = n.appPackage
+        if (!pkg.isNullOrEmpty() && n.isDirectory) {
+            AppIcon(pkg, 36.dp)
+        } else {
+            ShapedIcon(
+                if (n.unreadable) Icons.Filled.Lock else iconFor(n),
+                shape = if (n.isDirectory) MaterialShapes.Cookie6Sided else MaterialShapes.Square,
+                container = if (n.isDirectory) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                content = if (n.isDirectory) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                size = 36.dp,
+            )
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(

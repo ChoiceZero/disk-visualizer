@@ -8,6 +8,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.CircularProgressIndicator
@@ -78,6 +79,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.diskvisualizer.DiskViewModel
 import dev.diskvisualizer.Tab as ResultTab
+import dev.diskvisualizer.analysis.AppEntry
 import dev.diskvisualizer.model.Node
 import dev.diskvisualizer.model.formatFiles
 import dev.diskvisualizer.model.formatPercent
@@ -92,6 +94,18 @@ fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () ->
     val focus = vm.focus ?: session.root
     val version = vm.treeVersion
     var sheetNode by remember { mutableStateOf<Node?>(null) }
+    var sheetApp by remember { mutableStateOf<AppEntry?>(null) }
+    // The scan's installed apps, sized as the tree shows them; empty when it lists none.
+    val apps = remember(session, version) { AppEntry.fromTree(session.root, session.apps) }
+    val usedBytes = session.volume.usedBytes
+    // A scan without apps (a folder, a card) has no Apps tab, so it falls back to the tree.
+    val tab = if (vm.tab == ResultTab.Apps && apps.isEmpty()) ResultTab.Tree else vm.tab
+    // A long press on an app, or on its App, Data or Cache, opens the app's own sheet.
+    val openSheet = { n: Node ->
+        val appNode = if (n.appPackage.isNullOrEmpty()) null else if (n.isDirectory) n else n.parent
+        val app = apps.firstOrNull { it.node === appNode }
+        if (app != null) sheetApp = app else sheetNode = n
+    }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     BackHandler(enabled = focus.parent != null) { vm.zoomOut() }
@@ -140,14 +154,14 @@ fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () ->
                             selected = vm.selected,
                             onSelect = { vm.select(it, reveal = true) },
                             onZoom = { vm.zoom(it) },
-                            onLongPress = { vm.select(it, reveal = true); sheetNode = it },
+                            onLongPress = { vm.select(it, reveal = true); openSheet(it) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
                                 .padding(horizontal = 8.dp)
                                 .clip(MaterialTheme.shapes.large),
                         )
-                        Selection(vm.selected, onZoom = vm::zoom, onMore = { sheetNode = it })
+                        Selection(vm.selected, onZoom = vm::zoom, onMore = openSheet)
                     }
                 }
                 val panel = @Composable { modifier: Modifier ->
@@ -162,7 +176,7 @@ fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () ->
                         val listPadding = PaddingValues(
                             bottom = with(LocalDensity.current) { barHeight.toDp() } + FloatingToolbarDefaults.ScreenOffset + 8.dp,
                         )
-                        when (vm.tab) {
+                        when (tab) {
                             ResultTab.Tree -> TreeTab(
                                 session = session,
                                 version = version,
@@ -175,7 +189,7 @@ fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () ->
                                 onSort = { vm.treeSort = it },
                                 onToggle = vm::toggleExpanded,
                                 onSelect = { vm.select(it) },
-                                onLongPress = { vm.select(it); sheetNode = it },
+                                onLongPress = { vm.select(it); openSheet(it) },
                                 contentPadding = listPadding,
                             )
                             ResultTab.Types -> TypesTab(
@@ -186,9 +200,27 @@ fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () ->
                                 onShowFiles = vm::showFilesOfType,
                                 contentPadding = listPadding,
                             )
+                            ResultTab.Apps -> AppsPanel(
+                                apps = apps,
+                                usedBytes = usedBytes,
+                                grid = vm.settings.appsGrid,
+                                query = vm.appQuery,
+                                filter = vm.appFilter,
+                                sort = vm.appSort,
+                                onGrid = vm.settings::updateAppsGrid,
+                                onQuery = { vm.appQuery = it },
+                                onFilter = { vm.appFilter = it },
+                                onSort = { vm.appSort = it },
+                                // A tap points the app out in the treemap, a long press opens its sheet.
+                                onClick = { app -> app.node?.let { vm.select(it) } },
+                                onLongPress = { app -> app.node?.let { vm.select(it) }; sheetApp = app },
+                                isSelected = { app -> vm.selected.let { s -> s != null && (s === app.node || s.parent === app.node) } },
+                                contentPadding = listPadding,
+                            )
                         }
                         ResultsToolbar(
-                            tab = vm.tab,
+                            tab = tab,
+                            hasApps = apps.isNotEmpty(),
                             filesOpen = vm.filesOpen,
                             busy = vm.busy != null,
                             onTab = { vm.tab = it; vm.filesOpen = false },
@@ -222,8 +254,17 @@ fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () ->
             query = vm.fileQuery,
             selected = vm.selected,
             onQuery = { vm.fileQuery = it },
-            onPick = { vm.select(it); sheetNode = it },
+            onPick = { vm.select(it); openSheet(it) },
             onDismiss = { vm.filesOpen = false },
+        )
+    }
+    sheetApp?.let { app ->
+        AppSheet(
+            app = app,
+            usedBytes = usedBytes,
+            onDismiss = { sheetApp = null },
+            onZoom = { vm.filesOpen = false; vm.zoom(it); vm.select(it) },
+            onReveal = { vm.filesOpen = false; vm.tab = ResultTab.Tree; vm.select(it, reveal = true) },
         )
     }
     sheetNode?.let { n ->
@@ -294,12 +335,17 @@ private fun Selection(node: Node?, onZoom: (Node) -> Unit, onMore: (Node) -> Uni
                 )
                 return@Row
             }
-            ShapedIcon(
-                if (node.unreadable) Icons.Filled.Lock else iconFor(node),
-                shape = if (node.isDirectory) MaterialShapes.Cookie9Sided else MaterialShapes.Square,
-                container = MaterialTheme.colorScheme.secondary,
-                content = MaterialTheme.colorScheme.onSecondary,
-            )
+            val pkg = node.appPackage
+            if (!pkg.isNullOrEmpty() && node.isDirectory) {
+                AppIcon(pkg, 40.dp)
+            } else {
+                ShapedIcon(
+                    if (node.unreadable) Icons.Filled.Lock else iconFor(node),
+                    shape = if (node.isDirectory) MaterialShapes.Cookie9Sided else MaterialShapes.Square,
+                    container = MaterialTheme.colorScheme.secondary,
+                    content = MaterialTheme.colorScheme.onSecondary,
+                )
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(node.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
@@ -327,6 +373,7 @@ private fun Selection(node: Node?, onZoom: (Node) -> Unit, onMore: (Node) -> Uni
 @Composable
 private fun ResultsToolbar(
     tab: ResultTab,
+    hasApps: Boolean,
     filesOpen: Boolean,
     busy: Boolean,
     onTab: (ResultTab) -> Unit,
@@ -356,6 +403,7 @@ private fun ResultsToolbar(
             ToolbarItem(Icons.Filled.AccountTree, "Tree", selected = !filesOpen && tab == ResultTab.Tree) { onTab(ResultTab.Tree) }
             ToolbarItem(Icons.Filled.Description, "Files", selected = filesOpen, onClick = onFiles)
             ToolbarItem(Icons.Filled.Category, "Types", selected = !filesOpen && tab == ResultTab.Types) { onTab(ResultTab.Types) }
+            if (hasApps) ToolbarItem(Icons.Filled.Apps, "Apps", selected = !filesOpen && tab == ResultTab.Apps) { onTab(ResultTab.Apps) }
         }
     }
 }

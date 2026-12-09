@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.diskvisualizer.ui.AboutScreen
+import dev.diskvisualizer.ui.AppsScreen
 import dev.diskvisualizer.ui.DiskVisualizerTheme
 import dev.diskvisualizer.ui.HomeScreen
 import dev.diskvisualizer.ui.ResultsScreen
@@ -100,6 +101,20 @@ private fun App(vm: DiskViewModel) {
             onBack = { aboutOpen = false },
         )
         scan != null && !vm.showHome -> ScanningScreen(scan, onCancel = vm::cancelScan)
+        vm.appsOpen -> AppsScreen(
+            apps = vm.homeApps,
+            usedBytes = vm.internalVolume?.usedBytes ?: 0,
+            grid = vm.settings.appsGrid,
+            query = vm.appQuery,
+            filter = vm.appFilter,
+            sort = vm.appSort,
+            onGrid = vm.settings::updateAppsGrid,
+            onQuery = { vm.appQuery = it },
+            onFilter = { vm.appFilter = it },
+            onSort = { vm.appSort = it },
+            onReload = vm::reloadApps,
+            onBack = vm::closeApps,
+        )
         vm.showHome || vm.session == null -> HomeScreen(
             volumes = vm.volumes,
             hasPermission = permitted,
@@ -111,6 +126,7 @@ private fun App(vm: DiskViewModel) {
             onRequestShizuku = vm.shizuku::requestPermission,
             // Shizuku can grant usage access at once; otherwise the user turns it on in Settings.
             onRequestAppStorage = { vm.requestAppStorageAccess { requestUsageAccess(context) } },
+            onOpenApps = vm::openApps,
             onRequestPermission = {
                 if (Build.VERSION.SDK_INT >= 30) {
                     requestAllFilesAccess(context)

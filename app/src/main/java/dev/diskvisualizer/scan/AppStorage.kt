@@ -23,6 +23,8 @@ class AppUsage(
     val cacheBytes: Long,
     /** The part of [cacheBytes] in shared storage (Android/data/<package>/cache), on Android 12+; 0 before. */
     val externalCacheBytes: Long,
+    /** Preinstalled with the system, updated or not. */
+    val system: Boolean = false,
 )
 
 /**
@@ -71,6 +73,7 @@ object AppStorage {
                     dataBytes = s.dataBytes,
                     cacheBytes = s.cacheBytes,
                     externalCacheBytes = if (Build.VERSION.SDK_INT >= 31) s.externalCacheBytes else 0,
+                    system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0,
                 )
             } catch (_: Exception) {
                 null // Uninstalled meanwhile, or access revoked.

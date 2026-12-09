@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AccountTree
-import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
@@ -111,13 +110,9 @@ fun NodeSheet(
                     MainAction(Icons.Filled.Share, "Share", filled = false, Modifier.weight(1f)) { shareFile(context, node) }
                 }
             }
-            val app = node.appPackage
             val actions = buildList<Triple<ImageVector, String, () -> Unit>> {
-                // An app's storage has no real path: its settings page is where to clear it.
-                if (app != null) {
-                    if (app.isNotEmpty()) add(Triple(Icons.Filled.Android, "App info") { openAppInfo(context, app) })
-                    return@buildList
-                }
+                // The folder of installed apps has no real path (each app opens its own sheet instead).
+                if (node.isVirtual) return@buildList
                 if (node.isDirectory) {
                     add(Triple(Icons.Filled.Refresh, "Rescan folder") { onRefresh(node); onDismiss() })
                 } else {
@@ -180,7 +175,7 @@ fun NodeSheet(
 }
 
 @Composable
-private fun Detail(label: String, value: String) {
+internal fun Detail(label: String, value: String) {
     Row {
         Text(
             label,
@@ -194,7 +189,7 @@ private fun Detail(label: String, value: String) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MainAction(icon: ImageVector, label: String, filled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun MainAction(icon: ImageVector, label: String, filled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val content = @Composable {
         Icon(icon, null, Modifier.size(ButtonDefaults.MediumIconSize))
         Spacer(Modifier.width(ButtonDefaults.MediumIconSpacing))

@@ -11,11 +11,15 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.diskvisualizer.analysis.Analysis
+import dev.diskvisualizer.analysis.AppEntry
+import dev.diskvisualizer.analysis.AppFilter
+import dev.diskvisualizer.analysis.AppSort
 import dev.diskvisualizer.analysis.spliceNode
 import dev.diskvisualizer.analysis.writeCsv
 import dev.diskvisualizer.model.Node
 import dev.diskvisualizer.model.formatCount
 import dev.diskvisualizer.scan.AppStorage
+import dev.diskvisualizer.scan.AppUsage
 import dev.diskvisualizer.scan.FileAccess
 import dev.diskvisualizer.scan.LocalFiles
 import dev.diskvisualizer.scan.ScanProgress
@@ -43,11 +47,11 @@ import java.util.concurrent.CancellationException
 /** A scan that is running. */
 class ActiveScan(val volume: Volume, val progress: ScanProgress, val startedAt: Long)
 
-/** A finished scan. */
-class ScanSession(val volume: Volume, val root: Node, val durationMs: Long)
+/** A finished scan. [apps] are the installed apps it lists, if any. */
+class ScanSession(val volume: Volume, val root: Node, val durationMs: Long, val apps: List<AppUsage> = emptyList())
 
 /** The panels beside the treemap. Files is not one: it opens as a sheet over the results. */
-enum class Tab { Tree, Types }
+enum class Tab { Tree, Types, Apps }
 enum class TreeSort { Size, Name, Files, Modified }
 
 class DiskViewModel(app: Application) : AndroidViewModel(app) {
@@ -120,6 +124,45 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
     var fileQuery by mutableStateOf("")
     /** The folder search of the tree panel; empty shows the whole tree. */
     var treeQuery by mutableStateOf("")
+
+    /** The search, filter and order of the Apps views (the results tab and the screen from home). */
+    var appQuery by mutableStateOf("")
+    var appFilter by mutableStateOf(AppFilter.All)
+    var appSort by mutableStateOf(AppSort.Size)
+
+    /** Whether the Apps screen opened from home is showing. */
+    var appsOpen by mutableStateOf(false)
+        private set
+
+    /** Every installed app for the Apps screen opened from home; null while loading. */
+    var homeApps by mutableStateOf<List<AppEntry>?>(null)
+        private set
+
+    /** Internal shared storage, whose numbers the Apps screen opened from home compares apps with. */
+    val internalVolume: Volume?
+        get() {
+            @Suppress("DEPRECATION")
+            val primary = Environment.getExternalStorageDirectory().path
+            return volumes.firstOrNull { it.path == primary } ?: volumes.firstOrNull { !it.removable }
+        }
+
+    fun openApps() {
+        appsOpen = true
+        homeApps = null
+        reloadApps()
+    }
+
+    fun closeApps() {
+        appsOpen = false
+    }
+
+    /** Reads every app's storage again; the current list stays on screen meanwhile. */
+    fun reloadApps() {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            homeApps = withContext(Dispatchers.IO) { AppStorage.query(app).map(AppEntry::of) }
+        }
+    }
 
     /** A file type whose files the treemap shows in color while dimming the rest. */
     var highlightExtension by mutableStateOf<String?>(null)
@@ -205,19 +248,20 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
                 // Asked for while the files are scanned: a few hundred apps take a moment.
                 val primary = appsPlacement(volume)
                 val apps = primary?.let { async(Dispatchers.IO) { AppStorage.query(getApplication()) } }
-                val (root, result) = withContext(Dispatchers.Default) {
+                val (root, result, usages) = withContext(Dispatchers.Default) {
                     val root = if (volume.parts.isNotEmpty()) {
                         scanner.scanAll(volume.parts, progress) { files.modified(it) ?: 0 }
                     } else {
                         scanner.scan(volume.path, progress, modified = files.modified(volume.path) ?: 0)
                     }
-                    if (apps != null) {
+                    val usages = apps?.await().orEmpty()
+                    if (usages.isNotEmpty()) {
                         val shared = if (volume.parts.isEmpty()) root else root.children.firstOrNull { it.path == primary }
-                        AppStorage.addTo(root, apps.await(), shared)
+                        AppStorage.addTo(root, usages, shared)
                     }
-                    root to Analysis.of(root)
+                    Triple(root, Analysis.of(root), usages)
                 }
-                session = ScanSession(volume, root, SystemClock.elapsedRealtime() - started)
+                session = ScanSession(volume, root, SystemClock.elapsedRealtime() - started, usages)
                 analysis = result
                 focus = root
                 selected = null

@@ -57,6 +57,15 @@ class Settings(context: Context) {
         prefs.edit { putBoolean(KEY_PRERELEASE_UPDATES, value) }
     }
 
+    /** Whether the Apps views show a grid of tiles instead of rows. */
+    var appsGrid by mutableStateOf(prefs.getBoolean(KEY_APPS_GRID, false))
+        private set
+
+    fun updateAppsGrid(value: Boolean) {
+        appsGrid = value
+        prefs.edit { putBoolean(KEY_APPS_GRID, value) }
+    }
+
     fun updateFolderBorders(value: Boolean) {
         folderBorders = value
         prefs.edit { putBoolean(KEY_FOLDER_BORDERS, value) }
@@ -78,6 +87,7 @@ class Settings(context: Context) {
     }
 
     private companion object {
+        const val KEY_APPS_GRID = "apps_grid"
         const val KEY_CUSHION = "cushion"
         const val KEY_DYNAMIC = "dynamic_color"
         const val KEY_FOLDER_BORDERS = "folder_borders"
