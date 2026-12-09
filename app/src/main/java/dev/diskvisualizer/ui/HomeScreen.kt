@@ -92,6 +92,7 @@ fun HomeScreen(
     onRequestPermission: () -> Unit,
     onRequestShizuku: () -> Unit,
     onRequestAppStorage: () -> Unit,
+    onOpenApps: () -> Unit,
     onScan: (Volume) -> Unit,
     onOpenResults: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -153,7 +154,7 @@ fun HomeScreen(
                 // Every volume and Shizuku folder in one tree and treemap.
                 val everything = volumes.size + shizukuFolders.size > 1
                 val first = if (everything) 1 else 0
-                val count = first + (if (withShizuku) 2 else 1) + 1
+                val count = first + if (withShizuku) 2 else 1
                 Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                     if (everything) {
                         SegmentedListItem(
@@ -184,9 +185,10 @@ fun HomeScreen(
                         trailingContent = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) },
                     ) { Text("Scan a folder") }
                     if (withShizuku) ShizukuItem(shizuku, onRequestShizuku, ListItemDefaults.segmentedShapes(first + 1, count))
-                    AppStorageItem(appStorage, onRequestAppStorage, ListItemDefaults.segmentedShapes(count - 1, count))
                 }
             }
+            item { SectionHeader("Apps") }
+            item { AppStorageItem(appStorage, onRequestAppStorage, onOpenApps) }
             if (Build.VERSION.SDK_INT >= 30 && shizuku == ShizukuState.Ready && shizukuFolders.isNotEmpty()) {
                 item { SectionHeader("Through Shizuku") }
                 item {
@@ -308,10 +310,10 @@ private fun ShizukuItem(state: ShizukuState, onRequest: () -> Unit, shapes: List
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun AppStorageItem(granted: Boolean, onRequest: () -> Unit, shapes: ListItemShapes) {
+private fun AppStorageItem(granted: Boolean, onRequest: () -> Unit, onOpen: () -> Unit) {
     SegmentedListItem(
-        onClick = { if (!granted) onRequest() },
-        shapes = shapes,
+        onClick = { if (granted) onOpen() else onRequest() },
+        shapes = ListItemDefaults.segmentedShapes(0, 1),
         colors = groupColors(),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.testTag("app-storage"),
@@ -326,7 +328,7 @@ private fun AppStorageItem(granted: Boolean, onRequest: () -> Unit, shapes: List
         supportingContent = {
             Text(
                 if (granted) {
-                    "Scans of internal storage list every app's code, data and cache"
+                    "Every app with its size, to search, sort and open in Settings. Scans of internal storage list them too."
                 } else {
                     "Apps keep most of their data where no app can look. Allow usage access and scans of " +
                         "internal storage list every app's code, data and cache."
@@ -334,11 +336,11 @@ private fun AppStorageItem(granted: Boolean, onRequest: () -> Unit, shapes: List
             )
         },
         trailingContent = if (granted) {
-            null
+            { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) }
         } else {
             { Button(onClick = onRequest, shapes = ButtonDefaults.shapes(), modifier = Modifier.testTag("app-storage-allow")) { Text("Allow") } }
         },
-    ) { Text(if (granted) "Installed apps included" else "Include installed apps") }
+    ) { Text(if (granted) "Installed apps" else "Include installed apps") }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

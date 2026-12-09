@@ -25,7 +25,7 @@ color on Android 12+).
 | **Export** | Save the whole scan as CSV (path, type, size, size on disk, modified, file and folder counts) |
 | **Themes** | System, light or dark, in your wallpaper's colors (Android 12+) or one of eight palettes: violet, blue, teal, green, amber, red, pink or mono |
 | **Volumes** | Internal storage, SD cards and USB drives, or any single folder |
-| **Apps** | With usage access, scans of internal storage add an *Installed apps* folder: every app's code, data and cache, which live where no app can list files. Its details open the app's settings page, where they can be cleared |
+| **Apps** | With usage access, scans of internal storage add an *Installed apps* folder: every app's code, data and cache, which live where no app can list files. An **Apps** tab, and an *Installed apps* screen on the home screen, list them in rows or a grid with icon, size and share of used storage, to search, filter (installed or system), sort and long-press for details and **Open in settings**, where data and cache can be cleared |
 | **Updates** | About (in the ⋮ menu) checks GitHub for a newer release. An "Include pre-releases" switch picks the channel; it starts on for pre-release installs and off for stable ones. [Obtainium](#download) works too |
 
 A floating toolbar switches between Tree, Files and Types, with Rescan as its side button. The
@@ -88,9 +88,10 @@ Shizuku. Android reports each app's totals to apps with **usage access**, so tap
 installed apps* on the home screen: with Shizuku connected it turns usage access on right away (through
 the shell's `appops`), otherwise it opens the usage access settings. Scans of internal storage, and
 *Scan everything*, then show an **Installed apps** folder with each app's *App* (APKs and compiled
-code), *Data* and *Cache*. What the scan already counted in the app's `Android/data` and
-`Android/media` folders is left out, so nothing is counted twice. The app also asks to see all
-installed apps (`QUERY_ALL_PACKAGES`) for this list.
+code), *Data* and *Cache*, plus an **Apps** tab; *Installed apps* on the home screen lists them
+without a scan. What the scan already counted in the app's `Android/data` and `Android/media` folders
+is left out, so nothing is counted twice. The app also asks to see all installed apps
+(`QUERY_ALL_PACKAGES`) for this list.
 
 Scans, statistics and exports all stay on the device. The app goes online only when you tap
 **Check for updates** on the About screen, to read the release list from GitHub.
@@ -116,7 +117,7 @@ Needs JDK 17+ and the Android SDK (compile SDK 37.2).
 The debug APK lands in `app/build/outputs/apk/debug/app-debug.apk`.
 
 Unit tests cover the treemap layout and rendering, scanner, file-type analysis, search, CSV export,
-tree edits and the installed apps' storage:
+tree edits, the installed apps' storage and the app list's search, filters and order:
 
 ```sh
 ./gradlew :app:testDebugUnitTest
@@ -137,10 +138,10 @@ app/src/main/java/dev/diskvisualizer/
 ├── scan/       parallel scanner, volume discovery, lstat and NIO listers, installed apps' storage
 ├── shizuku/    Shizuku connection and the list service it runs (Android/data, Android/obb)
 ├── model/      node tree and size formatting
-├── analysis/   file-type stats, search, CSV export, tree edits
+├── analysis/   file-type stats, search, CSV export, tree edits, app list
 ├── treemap/    squarified layout and cushion shading
 ├── update/     release version ordering and the GitHub update check
-└── ui/         Compose screens, treemap view, details sheet, settings, about
+└── ui/         Compose screens, treemap view, details sheet, apps views, settings, about
 ```
 
 ## Releases
