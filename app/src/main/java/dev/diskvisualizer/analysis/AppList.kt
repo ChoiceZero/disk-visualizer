@@ -1,5 +1,9 @@
 package dev.diskvisualizer.analysis
 
+import dev.diskvisualizer.R
+
+import androidx.annotation.StringRes
+
 import dev.diskvisualizer.model.Node
 import dev.diskvisualizer.scan.AppStorage
 import dev.diskvisualizer.scan.AppUsage
@@ -46,18 +50,19 @@ class AppEntry(
     }
 }
 
-enum class AppFilter(val label: String) {
-    All("All"),
-    User("Installed"),
-    System("System"),
+enum class AppFilter(@StringRes val label: Int) {
+    All(R.string.filter_all),
+    User(R.string.filter_installed),
+    System(R.string.filter_system),
 }
 
-enum class AppSort(val label: String) {
-    Size("Size"),
-    Name("Name"),
-    Data("Data"),
-    Cache("Cache"),
-    App("App size"),
+/** [label] names the sort on its button, [menu] the same in a "Sort by …" menu. */
+enum class AppSort(@StringRes val label: Int, @StringRes val menu: Int) {
+    Size(R.string.sort_size, R.string.sort_by_size),
+    Name(R.string.sort_name, R.string.sort_by_name),
+    Data(R.string.sort_data, R.string.sort_by_data),
+    Cache(R.string.sort_cache, R.string.sort_by_cache),
+    App(R.string.sort_app, R.string.sort_by_app),
 }
 
 /**

@@ -1,5 +1,13 @@
 package dev.diskvisualizer.ui
 
+import dev.diskvisualizer.model.formatCount
+
+import dev.diskvisualizer.R
+
+import androidx.compose.ui.res.pluralStringResource
+
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -203,14 +211,14 @@ private fun FolderSearchField(query: String, requestFocus: Boolean, onQuery: (St
             searchBarState = rememberSearchBarState(),
             onSearch = { focus.clearFocus() },
             modifier = Modifier.fillMaxWidth().focusRequester(requester).testTag("folderSearch"),
-            placeholder = { Text("Search folders, e.g. camera or cache*", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            placeholder = { Text(stringResource(R.string.search_folders_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
             trailingIcon = {
                 IconButton(onClick = {
                     field.clearText()
                     focus.clearFocus()
                     onClose()
-                }) { Icon(Icons.Filled.Close, "Close search") }
+                }) { Icon(Icons.Filled.Close, stringResource(R.string.close_search)) }
             },
         )
     }
@@ -232,26 +240,26 @@ private fun TreeHeader(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 when {
-                    search == null -> "${formatSize(root.size)} in ${formatFiles(root.fileCount)}, ${formatFolders(root.folderCount)}"
-                    search.isEmpty -> "No folders match"
-                    else -> formatFolders(search.matches.size) + if (search.matches.size == 1) " matches" else " match"
+                    search == null -> stringResource(R.string.tree_summary, formatSize(root.size), formatFiles(root.fileCount), formatFolders(root.folderCount))
+                    search.isEmpty -> stringResource(R.string.no_folders_match)
+                    else -> pluralStringResource(R.plurals.folders_match, search.matches.size, formatCount(search.matches.size))
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
             if (onSearch != null) {
-                IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, "Search folders") }
+                IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, stringResource(R.string.search_folders)) }
             }
             var open by remember { mutableStateOf(false) }
             Box {
                 TextButton(onClick = { open = true }) {
                     Icon(Icons.AutoMirrored.Filled.Sort, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(sort.name)
+                    Text(stringResource(sort.label))
                 }
                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                     TreeSort.entries.forEach { s ->
-                        DropdownMenuItem(text = { Text("Sort by ${s.name.lowercase()}") }, onClick = {
+                        DropdownMenuItem(text = { Text(stringResource(s.menu)) }, onClick = {
                             onSort(s)
                             open = false
                         })
@@ -261,8 +269,11 @@ private fun TreeHeader(
         }
         if (search == null && wholeVolume && hidden > 0 && v.path.startsWith("/storage")) {
             Text(
-                "${formatSize(v.freeBytes)} free · ${formatSize(hidden)} used by " +
-                    if (root.children.any { it.appPackage == "" }) "the system" else "the system and app data that can't be read",
+                stringResource(
+                    if (root.children.any { it.appPackage == "" }) R.string.tree_hidden_system else R.string.tree_hidden_system_apps,
+                    formatSize(v.freeBytes),
+                    formatSize(hidden),
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -300,7 +311,7 @@ private fun TreeRowItem(
         if (expandable) {
             val angle by animateFloatAsState(if (isExpanded) 90f else 0f, label = "chevron")
             IconButton(onClick = onToggle, Modifier.size(40.dp)) {
-                Icon(Icons.Filled.ChevronRight, if (isExpanded) "Collapse" else "Expand", Modifier.rotate(angle))
+                Icon(Icons.Filled.ChevronRight, stringResource(if (isExpanded) R.string.collapse else R.string.expand), Modifier.rotate(angle))
             }
         } else {
             Spacer(Modifier.width(40.dp))

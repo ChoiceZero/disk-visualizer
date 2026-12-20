@@ -1,5 +1,44 @@
 package dev.diskvisualizer.ui
 
+import dev.diskvisualizer.LANGUAGES
+
+import androidx.compose.material3.OutlinedTextField
+
+import androidx.compose.material3.MenuDefaults
+
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+
+import androidx.compose.material3.ExposedDropdownMenuBox
+
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+
+import androidx.compose.material3.ExperimentalMaterial3Api
+
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.SelectableDropdownMenuItem
+
+import androidx.compose.material.icons.outlined.Translate
+
+import androidx.compose.runtime.setValue
+
+import androidx.compose.runtime.remember
+
+import androidx.compose.runtime.mutableStateOf
+
+import androidx.compose.runtime.getValue
+
+import androidx.compose.ui.platform.LocalContext
+
+import android.content.ContextWrapper
+
+import android.content.Context
+
+import android.app.Activity
+
+import dev.diskvisualizer.R
+
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -61,21 +100,40 @@ import dev.diskvisualizer.ThemePalette
 @Composable
 fun SettingsDialog(settings: Settings, onDismiss: () -> Unit) {
     val rows = listOf(
-        ToggleRow(Icons.Outlined.Gradient, "Cushion shading", "Shade treemap tiles so nested folders stand out", settings.cushion, settings::updateCushion),
-        ToggleRow(Icons.Outlined.BorderOuter, "Folder borders", "Outline the main folders of the current view", settings.folderBorders, settings::updateFolderBorders),
+        ToggleRow(
+            Icons.Outlined.Gradient,
+            stringResource(R.string.cushion_shading),
+            stringResource(R.string.cushion_shading_summary),
+            settings.cushion,
+            settings::updateCushion,
+        ),
+        ToggleRow(
+            Icons.Outlined.BorderOuter,
+            stringResource(R.string.folder_borders),
+            stringResource(R.string.folder_borders_summary),
+            settings.folderBorders,
+            settings::updateFolderBorders,
+        ),
     )
+    val activity = LocalContext.current.findActivity()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Settings") },
+        title = { Text(stringResource(R.string.settings_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                DialogLabel("Theme")
+                DialogLabel(stringResource(R.string.settings_theme))
                 ThemeModePicker(settings.themeMode, settings::updateThemeMode)
-                DialogLabel("Colors")
+                DialogLabel(stringResource(R.string.settings_colors))
                 // Without wallpaper colors the Wallpaper choice shows the default palette.
                 val palette = settings.palette.takeIf { it != ThemePalette.Wallpaper || wallpaperColorsAvailable } ?: ThemePalette.Default
                 PalettePicker(palette, isDark(settings.themeMode), settings::updatePalette)
-                DialogLabel("Treemap")
+                DialogLabel(stringResource(R.string.settings_language))
+                LanguagePicker(settings.language) { tag ->
+                    settings.updateLanguage(tag)
+                    // The strings are read when an activity starts: restart it to apply the new language.
+                    activity?.recreate()
+                }
+                DialogLabel(stringResource(R.string.settings_treemap))
                 // Expressive grouped list: rounded outer corners, tight inner ones.
                 Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                     rows.forEachIndexed { i, row ->
@@ -102,7 +160,7 @@ fun SettingsDialog(settings: Settings, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } },
     )
 }
 
@@ -123,6 +181,8 @@ private fun ThemeModePicker(mode: ThemeMode, onPick: (ThemeMode) -> Unit) {
     val modes = ThemeMode.entries
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         modes.forEachIndexed { i, m ->
+            val label = stringResource(m.label)
+            val themeDescription = stringResource(R.string.theme_content_description, label)
             ToggleButton(
                 checked = m == mode,
                 onCheckedChange = { onPick(m) },
@@ -132,7 +192,7 @@ private fun ThemeModePicker(mode: ThemeMode, onPick: (ThemeMode) -> Unit) {
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
                 contentPadding = PaddingValues(horizontal = 8.dp),
-                modifier = Modifier.weight(1f).semantics { contentDescription = "Theme ${m.label}" }.testTag("mode:${m.name}"),
+                modifier = Modifier.weight(1f).semantics { contentDescription = themeDescription }.testTag("mode:${m.name}"),
             ) {
                 Icon(
                     when (m) {
@@ -144,7 +204,7 @@ private fun ThemeModePicker(mode: ThemeMode, onPick: (ThemeMode) -> Unit) {
                     Modifier.size(ToggleButtonDefaults.IconSize),
                 )
                 Spacer(Modifier.width(4.dp))
-                Text(m.label, maxLines = 1)
+                Text(label, maxLines = 1)
             }
         }
     }
@@ -173,7 +233,7 @@ private fun PalettePicker(palette: ThemePalette, dark: Boolean, onPick: (ThemePa
             ) {
                 Swatch(p, dark, selected)
                 Text(
-                    p.label,
+                    stringResource(p.label),
                     style = MaterialTheme.typography.labelSmall,
                     color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -183,6 +243,54 @@ private fun PalettePicker(palette: ThemePalette, dark: Boolean, onPick: (ThemePa
             }
         }
     }
+}
+
+/** The language dropdown: the device's own, then each translation under its own name. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LanguagePicker(tag: String, onPick: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val choices = listOf("" to stringResource(R.string.language_system)) + LANGUAGES
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = choices.first { it.first == tag }.second,
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Outlined.Translate, null) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).testTag("language"),
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = MenuDefaults.standaloneGroupShape,
+            containerColor = MenuDefaults.groupStandardContainerColor,
+        ) {
+            choices.forEachIndexed { i, (code, name) ->
+                val selected = code == tag
+                SelectableDropdownMenuItem(
+                    selected = selected,
+                    onClick = {
+                        expanded = false
+                        if (!selected) onPick(code)
+                    },
+                    text = { Text(name) },
+                    shapes = MenuDefaults.itemShape(i, choices.size),
+                    colors = MenuDefaults.selectableItemColors(),
+                    selectedLeadingIcon = { Icon(Icons.Filled.Check, null) },
+                    modifier = Modifier.testTag("language:${code.ifEmpty { "system" }}"),
+                )
+            }
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable

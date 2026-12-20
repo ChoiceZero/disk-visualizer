@@ -1,5 +1,9 @@
 package dev.diskvisualizer
 
+import dev.diskvisualizer.R
+
+import androidx.annotation.StringRes
+
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -7,23 +11,23 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 
 /** Light or dark, or whatever the system uses. */
-enum class ThemeMode(val label: String) {
-    System("System"),
-    Light("Light"),
-    Dark("Dark"),
+enum class ThemeMode(@StringRes val label: Int) {
+    System(R.string.theme_system),
+    Light(R.string.theme_light),
+    Dark(R.string.theme_dark),
 }
 
 /** The colors of the app: the wallpaper's (Android 12+), the default violet, or one built from a seed color. */
-enum class ThemePalette(val label: String, val seed: Long?) {
-    Wallpaper("Wallpaper", null),
-    Default("Violet", 0xFF6750A4),
-    Blue("Blue", 0xFF1F6FD1),
-    Teal("Teal", 0xFF00897B),
-    Green("Green", 0xFF3B8132),
-    Amber("Amber", 0xFFE08A00),
-    Red("Red", 0xFFD0332B),
-    Pink("Pink", 0xFFC2185B),
-    Mono("Mono", 0xFF5F6368),
+enum class ThemePalette(@StringRes val label: Int, val seed: Long?) {
+    Wallpaper(R.string.palette_wallpaper, null),
+    Default(R.string.palette_violet, 0xFF6750A4),
+    Blue(R.string.palette_blue, 0xFF1F6FD1),
+    Teal(R.string.palette_teal, 0xFF00897B),
+    Green(R.string.palette_green, 0xFF3B8132),
+    Amber(R.string.palette_amber, 0xFFE08A00),
+    Red(R.string.palette_red, 0xFFD0332B),
+    Pink(R.string.palette_pink, 0xFFC2185B),
+    Mono(R.string.palette_mono, 0xFF5F6368),
 }
 
 /** User preferences, persisted in SharedPreferences and observable from Compose. */
@@ -51,6 +55,15 @@ class Settings(context: Context) {
         if (prefs.contains(KEY_PRERELEASE_UPDATES)) prefs.getBoolean(KEY_PRERELEASE_UPDATES, false) else null,
     )
         private set
+
+    /** A tag from [LANGUAGES], or empty to follow the device's language. */
+    var language by mutableStateOf(prefs.getString(KEY_LANGUAGE, "").orEmpty().takeIf { tag -> LANGUAGES.any { it.first == tag } } ?: "")
+        private set
+
+    fun updateLanguage(value: String) {
+        language = value
+        prefs.edit { putString(KEY_LANGUAGE, value) }
+    }
 
     fun updatePrereleaseUpdates(value: Boolean) {
         prereleaseUpdates = value
@@ -90,6 +103,7 @@ class Settings(context: Context) {
         const val KEY_APPS_GRID = "apps_grid"
         const val KEY_CUSHION = "cushion"
         const val KEY_DYNAMIC = "dynamic_color"
+        const val KEY_LANGUAGE = "language"
         const val KEY_FOLDER_BORDERS = "folder_borders"
         const val KEY_MODE = "theme_mode"
         const val KEY_PALETTE = "theme_palette"

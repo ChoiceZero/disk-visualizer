@@ -1,5 +1,9 @@
 package dev.diskvisualizer.ui
 
+import dev.diskvisualizer.R
+
+import androidx.compose.ui.res.stringResource
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -113,7 +117,7 @@ fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () ->
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = vm::openHome) { Icon(Icons.Filled.Home, "Home") } },
+                navigationIcon = { IconButton(onClick = vm::openHome) { Icon(Icons.Filled.Home, stringResource(R.string.home)) } },
                 title = { Text(session.volume.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = {
                     Text(
@@ -125,10 +129,10 @@ fun ResultsScreen(vm: DiskViewModel, onExport: () -> Unit, onOpenSettings: () ->
                 actions = {
                     OverflowMenu(
                         listOf(
-                            listOf(MenuEntry("Export CSV", Icons.Filled.FileDownload, onExport)),
+                            listOf(MenuEntry(stringResource(R.string.export_csv), Icons.Filled.FileDownload, onExport)),
                             listOf(
-                                MenuEntry("Settings", Icons.Filled.Settings, onOpenSettings),
-                                MenuEntry("About", Icons.Outlined.Info, onOpenAbout),
+                                MenuEntry(stringResource(R.string.menu_settings), Icons.Filled.Settings, onOpenSettings),
+                                MenuEntry(stringResource(R.string.menu_about), Icons.Outlined.Info, onOpenAbout),
                             ),
                         ),
                     )
@@ -288,7 +292,7 @@ private fun Breadcrumbs(focus: Node, rootLabel: String, onPick: (Node) -> Unit, 
     val state = rememberLazyListState()
     LaunchedEffect(lineage.size) { state.scrollToItem(lineage.lastIndex.coerceAtLeast(0)) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onUp, enabled = focus.parent != null) { Icon(Icons.Filled.ArrowUpward, "Up one folder") }
+        IconButton(onClick = onUp, enabled = focus.parent != null) { Icon(Icons.Filled.ArrowUpward, stringResource(R.string.up_one_folder)) }
         LazyRow(
             state = state,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -329,7 +333,7 @@ private fun Selection(node: Node?, onZoom: (Node) -> Unit, onMore: (Node) -> Uni
             if (node == null) {
                 Icon(Icons.Filled.TouchApp, null, Modifier.padding(horizontal = 8.dp))
                 Text(
-                    "Tap a tile to see what it is · double-tap to zoom in",
+                    stringResource(R.string.tap_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f).padding(start = 4.dp),
                 )
@@ -352,7 +356,7 @@ private fun Selection(node: Node?, onZoom: (Node) -> Unit, onMore: (Node) -> Uni
                 Text(
                     buildString {
                         append(formatSize(node.size))
-                        node.parent?.let { append(" · ${formatPercent(node.size, it.size)} of ${it.name.substringAfterLast('/')}") }
+                        node.parent?.let { append(" · " + stringResource(R.string.percent_of_parent, formatPercent(node.size, it.size), it.name.substringAfterLast('/'))) }
                         if (node.isDirectory) append(" · ${formatFiles(node.fileCount)}")
                     },
                     style = MaterialTheme.typography.bodySmall,
@@ -361,9 +365,9 @@ private fun Selection(node: Node?, onZoom: (Node) -> Unit, onMore: (Node) -> Uni
                 )
             }
             if (node.isDirectory) {
-                FilledIconButton(onClick = { onZoom(node) }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Filled.ZoomIn, "Zoom in") }
+                FilledIconButton(onClick = { onZoom(node) }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Filled.ZoomIn, stringResource(R.string.zoom_in)) }
             }
-            IconButton(onClick = { onMore(node) }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Filled.MoreVert, "Details and actions") }
+            IconButton(onClick = { onMore(node) }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Filled.MoreVert, stringResource(R.string.details_and_actions)) }
         }
     }
 }
@@ -392,7 +396,7 @@ private fun ResultsToolbar(
                 if (busy) {
                     CircularProgressIndicator(Modifier.size(24.dp), color = LocalContentColor.current, strokeWidth = 2.5.dp)
                 } else {
-                    Icon(Icons.Filled.Refresh, "Rescan")
+                    Icon(Icons.Filled.Refresh, stringResource(R.string.rescan))
                 }
             }
         },
@@ -400,10 +404,10 @@ private fun ResultsToolbar(
         colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
     ) {
         Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            ToolbarItem(Icons.Filled.AccountTree, "Tree", selected = !filesOpen && tab == ResultTab.Tree) { onTab(ResultTab.Tree) }
-            ToolbarItem(Icons.Filled.Description, "Files", selected = filesOpen, onClick = onFiles)
-            ToolbarItem(Icons.Filled.Category, "Types", selected = !filesOpen && tab == ResultTab.Types) { onTab(ResultTab.Types) }
-            if (hasApps) ToolbarItem(Icons.Filled.Apps, "Apps", selected = !filesOpen && tab == ResultTab.Apps) { onTab(ResultTab.Apps) }
+            ToolbarItem(Icons.Filled.AccountTree, stringResource(R.string.tab_tree), selected = !filesOpen && tab == ResultTab.Tree) { onTab(ResultTab.Tree) }
+            ToolbarItem(Icons.Filled.Description, stringResource(R.string.tab_files), selected = filesOpen, onClick = onFiles)
+            ToolbarItem(Icons.Filled.Category, stringResource(R.string.tab_types), selected = !filesOpen && tab == ResultTab.Types) { onTab(ResultTab.Types) }
+            if (hasApps) ToolbarItem(Icons.Filled.Apps, stringResource(R.string.tab_apps), selected = !filesOpen && tab == ResultTab.Apps) { onTab(ResultTab.Apps) }
         }
     }
 }

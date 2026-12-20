@@ -1,5 +1,9 @@
 package dev.diskvisualizer.ui
 
+import dev.diskvisualizer.R
+
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -30,7 +34,7 @@ class MenuEntry(val label: String, val icon: ImageVector, val onClick: () -> Uni
 fun OverflowMenu(groups: List<List<MenuEntry>>) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }, Modifier.testTag("more")) { Icon(Icons.Filled.MoreVert, "More options") }
+        IconButton(onClick = { open = true }, Modifier.testTag("more")) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more_options)) }
         DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
             groups.forEachIndexed { g, entries ->
                 if (g > 0) Spacer(Modifier.height(MenuDefaults.GroupSpacing))

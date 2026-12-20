@@ -1,5 +1,11 @@
 package dev.diskvisualizer.model
 
+import androidx.compose.runtime.Composable
+
+import dev.diskvisualizer.R
+
+import androidx.compose.ui.res.pluralStringResource
+
 import java.util.Locale
 
 private val UNITS = arrayOf("B", "KB", "MB", "GB", "TB", "PB")
@@ -35,5 +41,8 @@ fun formatPercent(part: Long, whole: Long): String {
 fun formatCount(n: Int): String = String.format(Locale.getDefault(), "%,d", n)
 fun formatCount(n: Long): String = String.format(Locale.getDefault(), "%,d", n)
 
-fun formatFiles(n: Int): String = formatCount(n) + if (n == 1) " file" else " files"
-fun formatFolders(n: Int): String = formatCount(n) + if (n == 1) " folder" else " folders"
+@Composable
+fun formatFiles(n: Int): String = pluralStringResource(R.plurals.files, n, formatCount(n))
+
+@Composable
+fun formatFolders(n: Int): String = pluralStringResource(R.plurals.folders, n, formatCount(n))

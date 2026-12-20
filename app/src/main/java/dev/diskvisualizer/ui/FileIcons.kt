@@ -1,5 +1,9 @@
 package dev.diskvisualizer.ui
 
+import dev.diskvisualizer.R
+
+import androidx.annotation.StringRes
+
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Android
@@ -38,15 +42,16 @@ fun iconForExtension(ext: String): ImageVector = when (ext) {
     else -> Icons.AutoMirrored.Filled.InsertDriveFile
 }
 
-fun describeExtension(ext: String): String = when (ext) {
-    "" -> "No extension"
-    Node.APP_STORAGE -> "Code, data and cache"
-    in IMAGE -> "Image"
-    in VIDEO -> "Video"
-    in AUDIO -> "Audio"
-    in ARCHIVE -> "Archive"
-    in APP -> "App / binary"
-    in DOC -> "Document"
-    in CODE -> "Data / code"
-    else -> "File"
+@StringRes
+fun describeExtension(ext: String): Int = when (ext) {
+    "" -> R.string.type_no_extension
+    Node.APP_STORAGE -> R.string.type_app_storage
+    in IMAGE -> R.string.type_image
+    in VIDEO -> R.string.type_video
+    in AUDIO -> R.string.type_audio
+    in ARCHIVE -> R.string.type_archive
+    in APP -> R.string.type_app_binary
+    in DOC -> R.string.type_document
+    in CODE -> R.string.type_data_code
+    else -> R.string.type_file
 }

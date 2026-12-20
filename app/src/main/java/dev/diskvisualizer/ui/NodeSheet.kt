@@ -1,5 +1,9 @@
 package dev.diskvisualizer.ui
 
+import dev.diskvisualizer.R
+
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -80,7 +84,7 @@ fun NodeSheet(
                 Column(Modifier.weight(1f)) {
                     Text(node.name, style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 2)
                     Text(
-                        if (node.isVirtual) "Reported by Android for installed apps" else node.path,
+                        if (node.isVirtual) stringResource(R.string.reported_by_android) else node.path,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -88,38 +92,42 @@ fun NodeSheet(
             }
             Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.large) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Detail("Size", "${formatSize(node.size)} (${formatCount(node.size)} bytes)")
-                    Detail("On disk", formatSize(node.allocated))
-                    node.parent?.let { Detail("Share of ${it.name}", formatPercent(node.size, it.size)) }
+                    Detail(stringResource(R.string.detail_size), stringResource(R.string.size_with_bytes, formatSize(node.size), formatCount(node.size)))
+                    Detail(stringResource(R.string.detail_on_disk), formatSize(node.allocated))
+                    node.parent?.let { Detail(stringResource(R.string.detail_share_of, it.name), formatPercent(node.size, it.size)) }
                     if (node.isDirectory) {
-                        Detail("Contains", "${formatFiles(node.fileCount)}, ${formatFolders(node.folderCount)}")
+                        Detail(stringResource(R.string.detail_contains), "${formatFiles(node.fileCount)}, ${formatFolders(node.folderCount)}")
                     }
                     if (node.modified > 0) {
-                        Detail("Modified", DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(node.modified)))
+                        Detail(stringResource(R.string.detail_modified), DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(node.modified)))
                     }
-                    if (node.unreadable) Detail("Access", "This folder could not be read")
+                    if (node.unreadable) Detail(stringResource(R.string.detail_access), stringResource(R.string.folder_unreadable_detail))
                 }
             }
             // The two main actions as buttons, the rest as a grouped list.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (node.isDirectory || node.isVirtual) {
-                    MainAction(Icons.Filled.ZoomIn, "Treemap", filled = true, Modifier.weight(1f)) { onZoom(node); onDismiss() }
-                    MainAction(Icons.Filled.AccountTree, "Tree", filled = false, Modifier.weight(1f)) { onReveal(node); onDismiss() }
+                    MainAction(Icons.Filled.ZoomIn, stringResource(R.string.action_treemap), filled = true, Modifier.weight(1f)) { onZoom(node); onDismiss() }
+                    MainAction(Icons.Filled.AccountTree, stringResource(R.string.action_tree), filled = false, Modifier.weight(1f)) { onReveal(node); onDismiss() }
                 } else {
-                    MainAction(Icons.AutoMirrored.Filled.OpenInNew, "Open", filled = true, Modifier.weight(1f)) { openFile(context, node) }
-                    MainAction(Icons.Filled.Share, "Share", filled = false, Modifier.weight(1f)) { shareFile(context, node) }
+                    MainAction(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.open), filled = true, Modifier.weight(1f)) { openFile(context, node) }
+                    MainAction(Icons.Filled.Share, stringResource(R.string.share), filled = false, Modifier.weight(1f)) { shareFile(context, node) }
                 }
             }
+            val rescanFolder = stringResource(R.string.rescan_folder)
+            val showInTreemap = stringResource(R.string.show_in_treemap)
+            val showInTree = stringResource(R.string.show_in_tree)
+            val copyPathLabel = stringResource(R.string.copy_path)
             val actions = buildList<Triple<ImageVector, String, () -> Unit>> {
                 // The folder of installed apps has no real path (each app opens its own sheet instead).
                 if (node.isVirtual) return@buildList
                 if (node.isDirectory) {
-                    add(Triple(Icons.Filled.Refresh, "Rescan folder") { onRefresh(node); onDismiss() })
+                    add(Triple(Icons.Filled.Refresh, rescanFolder) { onRefresh(node); onDismiss() })
                 } else {
-                    add(Triple(Icons.Filled.ZoomIn, "Show in treemap") { onZoom(node); onDismiss() })
-                    add(Triple(Icons.Filled.AccountTree, "Show in tree") { onReveal(node); onDismiss() })
+                    add(Triple(Icons.Filled.ZoomIn, showInTreemap) { onZoom(node); onDismiss() })
+                    add(Triple(Icons.Filled.AccountTree, showInTree) { onReveal(node); onDismiss() })
                 }
-                add(Triple(Icons.Filled.ContentCopy, "Copy path") { copyPath(context, node) })
+                add(Triple(Icons.Filled.ContentCopy, copyPathLabel) { copyPath(context, node) })
             }
             val deletable = node.parent != null && !node.isVirtual
             val count = actions.size + if (deletable) 1 else 0
@@ -142,7 +150,7 @@ fun NodeSheet(
                             leadingContentColor = MaterialTheme.colorScheme.onErrorContainer,
                         ),
                         leadingContent = { Icon(Icons.Filled.Delete, null) },
-                    ) { Text(if (node.isDirectory) "Delete folder" else "Delete file") }
+                    ) { Text(stringResource(if (node.isDirectory) R.string.delete_folder else R.string.delete_file)) }
                 }
             }
         }
@@ -151,15 +159,14 @@ fun NodeSheet(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             icon = { Icon(Icons.Filled.Delete, null) },
-            title = { Text("Delete ${node.name}?") },
+            title = { Text(stringResource(R.string.delete_title, node.name)) },
             text = {
                 Text(
                     if (node.isDirectory) {
-                        "${formatFiles(node.fileCount)} and ${formatFolders(node.folderCount)} " +
-                            "(${formatSize(node.size)}) will be permanently deleted."
+                        stringResource(R.string.delete_body_folder, formatFiles(node.fileCount), formatFolders(node.folderCount), formatSize(node.size))
                     } else {
-                        "${formatSize(node.size)} will be permanently deleted."
-                    } + " This can't be undone.",
+                        stringResource(R.string.delete_body_file, formatSize(node.size))
+                    },
                 )
             },
             confirmButton = {
@@ -167,9 +174,9 @@ fun NodeSheet(
                     confirmDelete = false
                     onDelete(node)
                     onDismiss()
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

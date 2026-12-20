@@ -134,11 +134,11 @@ object Volumes {
      * One scan of every volume and every Shizuku folder together. Folders inside another one
      * (Android/data inside its volume, /data/local/tmp inside /data) are measured once, by the outer one.
      */
-    fun everything(folders: List<Volume>): Volume {
+    fun everything(folders: List<Volume>, label: String = "Everything"): Volume {
         val parts = outermost(folders.map { it.path })
         val wholes = folders.filter { it.isWholeVolume && it.path in parts }
         return Volume(
-            label = "Everything",
+            label = label,
             path = "/",
             totalBytes = wholes.sumOf { it.totalBytes },
             freeBytes = wholes.sumOf { it.freeBytes },

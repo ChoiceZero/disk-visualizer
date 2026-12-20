@@ -43,6 +43,13 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     private val vm: DiskViewModel by viewModels()
 
+    // The language picked in Settings; empty follows the device. Strings, dates and numbers all read from this context.
+    override fun attachBaseContext(newBase: Context) {
+        val tag = Settings(newBase).language
+        if (tag.isNotEmpty()) Locale.setDefault(Locale.forLanguageTag(tag))
+        super.attachBaseContext(newBase.withLanguage(tag))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
