@@ -25,6 +25,7 @@ color on Android 12+).
 | **Export** | Save the whole scan as CSV (path, type, size, size on disk, modified, file and folder counts) |
 | **Themes** | System, light or dark, in your wallpaper's colors (Android 12+) or one of eight palettes: violet, blue, teal, green, amber, red, pink or mono |
 | **Volumes** | Internal storage, SD cards and USB drives, or any single folder |
+| **Languages** | English, Spanish, French, German, Italian, Portuguese, Russian, Japanese and Chinese. Follows the device by default; Settings has a drop-down to pick one |
 | **Apps** | With usage access, scans of internal storage add an *Installed apps* folder: every app's code, data and cache, which live where no app can list files. An **Apps** tab, and an *Installed apps* screen on the home screen, list them in rows or a grid with icon, size and share of used storage, to search, filter (installed or system), sort and long-press for details and **Open in settings**, where data and cache can be cleared |
 | **Updates** | About (in the ⋮ menu) checks GitHub for a newer release. An "Include pre-releases" switch picks the channel; it starts on for pre-release installs and off for stable ones. [Obtainium](#download) works too |
 

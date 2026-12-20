@@ -1,5 +1,9 @@
 package dev.diskvisualizer.ui
 
+import dev.diskvisualizer.R
+
+import androidx.compose.ui.res.stringResource
+
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -170,7 +174,7 @@ fun TreemapView(
         }
         if (root.size <= 0L) {
             Text(
-                "Empty",
+                stringResource(R.string.empty),
                 Modifier.align(Alignment.Center),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

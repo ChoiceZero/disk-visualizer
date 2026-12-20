@@ -1,5 +1,9 @@
 package dev.diskvisualizer.ui
 
+import dev.diskvisualizer.R
+
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,8 +62,8 @@ fun TypesTab(
             InputChip(
                 selected = true,
                 onClick = { onHighlight(null) },
-                label = { Text("Highlighting ${label(highlight)}") },
-                trailingIcon = { Icon(Icons.Filled.Close, "Clear highlight") },
+                label = { Text(stringResource(R.string.highlighting, label(highlight))) },
+                trailingIcon = { Icon(Icons.Filled.Close, stringResource(R.string.clear_highlight)) },
                 modifier = Modifier.padding(start = 16.dp, top = 8.dp),
             )
         }
@@ -85,7 +89,7 @@ fun TypesTab(
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            "${label(e.extension)} · ${describeExtension(e.extension)}",
+                            "${label(e.extension)} · ${stringResource(describeExtension(e.extension))}",
                             style = MaterialTheme.typography.bodyLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -110,7 +114,7 @@ fun TypesTab(
                     Text(formatSize(e.size), style = MaterialTheme.typography.labelLarge)
                     if (e.extension.isNotEmpty() && e.extension != Node.APP_STORAGE) {
                         IconButton(onClick = { onShowFiles(e.extension) }) {
-                            Icon(Icons.AutoMirrored.Filled.List, "Show ${label(e.extension)} files")
+                            Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.show_type_files, label(e.extension)))
                         }
                     } else {
                         Spacer(Modifier.width(48.dp))
@@ -121,8 +125,9 @@ fun TypesTab(
     }
 }
 
+@Composable
 private fun label(ext: String) = when (ext) {
-    "" -> "(none)"
-    Node.APP_STORAGE -> "Installed apps"
+    "" -> stringResource(R.string.type_none)
+    Node.APP_STORAGE -> stringResource(R.string.installed_apps)
     else -> ".$ext"
 }

@@ -1,5 +1,11 @@
 package dev.diskvisualizer.ui
 
+import dev.diskvisualizer.R
+
+import androidx.compose.ui.res.pluralStringResource
+
+import androidx.compose.ui.res.stringResource
+
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -166,7 +172,7 @@ fun AppsPanel(
         if (shown.isEmpty()) {
             item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                 Text(
-                    if (apps.isEmpty()) "No apps" else "No apps match",
+                    stringResource(if (apps.isEmpty()) R.string.no_apps else R.string.no_apps_match),
                     Modifier.padding(24.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -207,13 +213,13 @@ private fun AppsHeader(
                 searchBarState = rememberSearchBarState(),
                 onSearch = { focus.clearFocus() },
                 modifier = Modifier.fillMaxWidth().testTag("appSearch"),
-                placeholder = { Text("Search apps", maxLines = 1) },
+                placeholder = { Text(stringResource(R.string.search_apps), maxLines = 1) },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = if (query.isEmpty()) {
                     null
                 } else {
                     {
-                        IconButton(onClick = { field.clearText(); focus.clearFocus() }) { Icon(Icons.Filled.Close, "Clear search") }
+                        IconButton(onClick = { field.clearText(); focus.clearFocus() }) { Icon(Icons.Filled.Close, stringResource(R.string.clear_search)) }
                     }
                 },
             )
@@ -232,12 +238,12 @@ private fun AppsHeader(
                     // The default unchecked container matches the results panel, so lift it a tone.
                     colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
                     modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
-                ) { Text(f.label, maxLines = 1) }
+                ) { Text(stringResource(f.label), maxLines = 1) }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "${formatCount(shown.size)} ${if (shown.size == 1) "app" else "apps"} · ${formatSize(shown.sumOf { it.totalBytes })}",
+                pluralStringResource(R.plurals.apps_summary, shown.size, formatCount(shown.size), formatSize(shown.sumOf { it.totalBytes })),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f).padding(start = 8.dp),
             )
@@ -246,11 +252,11 @@ private fun AppsHeader(
                 TextButton(onClick = { open = true }) {
                     Icon(Icons.AutoMirrored.Filled.Sort, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(sort.label)
+                    Text(stringResource(sort.label))
                 }
                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                     AppSort.entries.forEach { s ->
-                        DropdownMenuItem(text = { Text("Sort by ${s.label.lowercase()}") }, onClick = {
+                        DropdownMenuItem(text = { Text(stringResource(s.menu)) }, onClick = {
                             onSort(s)
                             open = false
                         })
@@ -260,7 +266,7 @@ private fun AppsHeader(
             IconButton(onClick = { onGrid(!grid) }, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     if (grid) Icons.AutoMirrored.Filled.ViewList else Icons.Filled.GridView,
-                    if (grid) "Show as rows" else "Show as a grid",
+                    stringResource(if (grid) R.string.show_as_rows else R.string.show_as_grid),
                 )
             }
         }
@@ -268,7 +274,8 @@ private fun AppsHeader(
 }
 
 /** "1.2% of used storage", the line under each app. */
-private fun shareText(app: AppEntry, usedBytes: Long) = "${formatPercent(app.totalBytes, usedBytes)} of used storage"
+@Composable
+private fun shareText(app: AppEntry, usedBytes: Long) = stringResource(R.string.share_of_used_storage, formatPercent(app.totalBytes, usedBytes))
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -339,7 +346,7 @@ private fun AppTile(
             Text(formatSize(app.totalBytes), style = MaterialTheme.typography.labelLarge)
             ShareBar(share, Modifier.fillMaxWidth())
             Text(
-                "${formatPercent(app.totalBytes, usedBytes)} of used",
+                stringResource(R.string.share_of_used, formatPercent(app.totalBytes, usedBytes)),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -388,17 +395,17 @@ fun AppSheet(
             }
             Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.large) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Detail("Total", "${formatSize(app.totalBytes)} (${formatCount(app.totalBytes)} bytes)")
-                    Detail("App", formatSize(app.appBytes))
-                    Detail("Data", formatSize(app.dataBytes))
-                    Detail("Cache", formatSize(app.cacheBytes))
-                    Detail("Share", "${formatPercent(app.totalBytes, usedBytes)} of used storage")
-                    Detail("Kind", if (app.system) "System app" else "Installed app")
+                    Detail(stringResource(R.string.detail_total), stringResource(R.string.size_with_bytes, formatSize(app.totalBytes), formatCount(app.totalBytes)))
+                    Detail(stringResource(R.string.detail_app), formatSize(app.appBytes))
+                    Detail(stringResource(R.string.detail_data), formatSize(app.dataBytes))
+                    Detail(stringResource(R.string.detail_cache), formatSize(app.cacheBytes))
+                    Detail(stringResource(R.string.detail_share), shareText(app, usedBytes))
+                    Detail(stringResource(R.string.detail_kind), stringResource(if (app.system) R.string.kind_system_app else R.string.kind_installed_app))
                 }
             }
             val node = app.node
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MainAction(Icons.AutoMirrored.Filled.OpenInNew, "Open in settings", filled = true, Modifier.weight(1f).testTag("open-settings")) {
+                MainAction(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.open_in_settings), filled = true, Modifier.weight(1f).testTag("open-settings")) {
                     openAppInfo(context, app.packageName)
                 }
                 // Open in settings is the point of this sheet, so it keeps the room and the treemap gets an icon.
@@ -407,7 +414,7 @@ fun AppSheet(
                         onClick = { onZoom(node); onDismiss() },
                         modifier = Modifier.height(ButtonDefaults.MediumContainerHeight).width(72.dp),
                         shapes = IconButtonDefaults.shapes(),
-                    ) { Icon(Icons.Filled.ZoomIn, "Show in treemap") }
+                    ) { Icon(Icons.Filled.ZoomIn, stringResource(R.string.show_in_treemap)) }
                 }
             }
             if (node != null && onReveal != null) {
@@ -416,7 +423,7 @@ fun AppSheet(
                     shapes = ListItemDefaults.segmentedShapes(0, 1),
                     colors = groupColors(),
                     leadingContent = { Icon(Icons.Filled.AccountTree, null) },
-                ) { Text("Show in tree") }
+                ) { Text(stringResource(R.string.show_in_tree)) }
             }
         }
     }
@@ -451,14 +458,14 @@ fun AppsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-                title = { Text("Installed apps") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+                title = { Text(stringResource(R.string.installed_apps)) },
                 subtitle = {
                     if (apps != null) {
-                        Text("${formatCount(apps.size)} apps · ${formatSize(apps.sumOf { it.totalBytes })}", maxLines = 1)
+                        Text(pluralStringResource(R.plurals.apps_summary, apps.size, formatCount(apps.size), formatSize(apps.sumOf { it.totalBytes })), maxLines = 1)
                     }
                 },
-                actions = { IconButton(onClick = onReload) { Icon(Icons.Filled.Refresh, "Reload") } },
+                actions = { IconButton(onClick = onReload) { Icon(Icons.Filled.Refresh, stringResource(R.string.reload)) } },
             )
         },
     ) { padding ->

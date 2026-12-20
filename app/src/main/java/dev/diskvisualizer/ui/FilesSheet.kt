@@ -1,5 +1,9 @@
 package dev.diskvisualizer.ui
 
+import dev.diskvisualizer.R
+
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -80,7 +84,7 @@ fun FilesSheet(
         sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
     ) {
         Text(
-            "Largest files",
+            stringResource(R.string.largest_files),
             style = MaterialTheme.typography.headlineSmallEmphasized,
             modifier = Modifier.padding(horizontal = 24.dp),
         )
@@ -131,18 +135,20 @@ private fun FileList(
                 searchBarState = rememberSearchBarState(),
                 onSearch = { focus.clearFocus() },
                 modifier = Modifier.fillMaxWidth().testTag("search"),
-                placeholder = { Text("Search files, e.g. *.mp4 or whatsapp", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                placeholder = { Text(stringResource(R.string.search_files_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = {
-                    if (field.text.isNotEmpty()) IconButton(onClick = { field.clearText() }) { Icon(Icons.Filled.Close, "Clear") }
+                    if (field.text.isNotEmpty()) IconButton(onClick = { field.clearText() }) { Icon(Icons.Filled.Close, stringResource(R.string.clear)) }
                 },
             )
         }
+        val showing = stringResource(R.string.showing_largest, formatCount(matches?.shown?.size ?: 0))
+        val filesText = matches?.let { formatFiles(it.count) }
         Text(
             matches?.let { m ->
                 buildString {
-                    append("${formatFiles(m.count)} · ${formatSize(m.bytes)}")
-                    if (m.count > m.shown.size) append(" · showing the largest ${formatCount(m.shown.size)}")
+                    append("$filesText · ${formatSize(m.bytes)}")
+                    if (m.count > m.shown.size) append(" · $showing")
                 }
             }.orEmpty(),
             style = MaterialTheme.typography.labelMedium,

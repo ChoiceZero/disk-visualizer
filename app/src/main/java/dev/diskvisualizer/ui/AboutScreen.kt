@@ -1,5 +1,7 @@
 package dev.diskvisualizer.ui
 
+import androidx.compose.ui.res.stringResource
+
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -79,8 +81,8 @@ fun AboutScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("About") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                title = { Text(stringResource(R.string.about)) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
             )
         },
     ) { padding ->
@@ -99,20 +101,20 @@ fun AboutScreen(
                     Modifier.size(120.dp).background(colorResource(R.color.icon_bg), MaterialShapes.Cookie12Sided.toShape()),
                 )
                 Spacer(Modifier.height(16.dp))
-                Text("Disk Visualizer", style = MaterialTheme.typography.headlineMediumEmphasized)
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMediumEmphasized)
                 Text(
-                    "Version $version",
+                    stringResource(R.string.version, version),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("version"),
                 )
             }
             UpdateCard(update, prereleases, onPrereleasesChange, onCheckForUpdates, onDownload = open)
-            SectionHeader("Project")
+            SectionHeader(stringResource(R.string.section_project))
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                Link(0, Icons.Filled.Code, "Source code", "github.com/ChoiceZero/disk-visualizer") { open(REPO_URL) }
-                Link(1, Icons.Filled.NewReleases, "Release notes", "Every version and what changed") { open(RELEASES_URL) }
-                Link(2, Icons.Filled.BugReport, "Report a problem", "Open an issue on GitHub") { open("$REPO_URL/issues") }
+                Link(0, Icons.Filled.Code, stringResource(R.string.source_code), "github.com/ChoiceZero/disk-visualizer") { open(REPO_URL) }
+                Link(1, Icons.Filled.NewReleases, stringResource(R.string.release_notes), stringResource(R.string.release_notes_detail)) { open(RELEASES_URL) }
+                Link(2, Icons.Filled.BugReport, stringResource(R.string.report_problem), stringResource(R.string.report_problem_detail)) { open("$REPO_URL/issues") }
             }
             Surface(
                 color = MaterialTheme.colorScheme.secondaryContainer,
@@ -127,10 +129,9 @@ fun AboutScreen(
                         content = MaterialTheme.colorScheme.onSecondary,
                     )
                     Column {
-                        Text("Privacy", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.privacy), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Scans, statistics and exports stay on your device. The app goes online only " +
-                                "when you check for updates, to read the release list from GitHub.",
+                            stringResource(R.string.privacy_body),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -156,11 +157,27 @@ private fun UpdateCard(
     ) {
         Column(Modifier.padding(bottom = 16.dp)) {
             val (icon, title, detail) = when (update) {
-                UpdateState.Idle -> Triple(Icons.Filled.SystemUpdate, "Updates", "Check GitHub for a newer ${if (prereleases) "version" else "stable release"}")
-                UpdateState.Checking -> Triple(Icons.Filled.SystemUpdate, "Checking for updates…", "Asking GitHub for the latest ${if (prereleases) "version" else "stable release"}")
-                UpdateState.UpToDate -> Triple(Icons.Filled.CheckCircle, "You're up to date", if (prereleases) "This is the newest version" else "No newer stable release yet")
-                is UpdateState.Available -> Triple(Icons.Filled.NewReleases, "Update available", "Version ${update.version} is ready to download")
-                is UpdateState.Failed -> Triple(Icons.Filled.ErrorOutline, "Couldn't check for updates", update.reason)
+                UpdateState.Idle -> Triple(
+                    Icons.Filled.SystemUpdate,
+                    stringResource(R.string.updates),
+                    stringResource(if (prereleases) R.string.updates_idle_newest else R.string.updates_idle_stable),
+                )
+                UpdateState.Checking -> Triple(
+                    Icons.Filled.SystemUpdate,
+                    stringResource(R.string.updates_checking),
+                    stringResource(if (prereleases) R.string.updates_checking_newest else R.string.updates_checking_stable),
+                )
+                UpdateState.UpToDate -> Triple(
+                    Icons.Filled.CheckCircle,
+                    stringResource(R.string.updates_up_to_date),
+                    stringResource(if (prereleases) R.string.updates_up_to_date_newest else R.string.updates_up_to_date_stable),
+                )
+                is UpdateState.Available -> Triple(
+                    Icons.Filled.NewReleases,
+                    stringResource(R.string.updates_available),
+                    stringResource(R.string.updates_available_detail, update.version.toString()),
+                )
+                is UpdateState.Failed -> Triple(Icons.Filled.ErrorOutline, stringResource(R.string.updates_failed), update.reason)
             }
             ListItem(
                 headlineContent = { Text(title) },
@@ -183,8 +200,8 @@ private fun UpdateCard(
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             )
             ListItem(
-                headlineContent = { Text("Include pre-releases") },
-                supportingContent = { Text("Get test builds before they become stable releases") },
+                headlineContent = { Text(stringResource(R.string.include_prereleases)) },
+                supportingContent = { Text(stringResource(R.string.include_prereleases_detail)) },
                 trailingContent = { Switch(checked = prereleases, onCheckedChange = null) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier
@@ -199,13 +216,13 @@ private fun UpdateCard(
                 Button(
                     onClick = { onDownload((update as UpdateState.Available).url) },
                     Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-                ) { Text("Download") }
+                ) { Text(stringResource(R.string.download)) }
             } else {
                 FilledTonalButton(
                     onClick = onCheck,
                     enabled = update != UpdateState.Checking,
                     modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().testTag("check"),
-                ) { Text(if (update == UpdateState.Idle) "Check for updates" else "Check again") }
+                ) { Text(stringResource(if (update == UpdateState.Idle) R.string.check_for_updates else R.string.check_again)) }
             }
         }
     }

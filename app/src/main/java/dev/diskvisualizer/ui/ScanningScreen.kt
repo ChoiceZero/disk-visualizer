@@ -1,5 +1,9 @@
 package dev.diskvisualizer.ui
 
+import dev.diskvisualizer.R
+
+import androidx.compose.ui.res.stringResource
+
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,7 +68,7 @@ fun ScanningScreen(scan: ActiveScan, onCancel: () -> Unit) {
             ) {
                 ContainedLoadingIndicator(Modifier.size(96.dp))
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Scanning", style = MaterialTheme.typography.headlineLargeEmphasized)
+                    Text(stringResource(R.string.scanning), style = MaterialTheme.typography.headlineLargeEmphasized)
                     Text(
                         scan.volume.label,
                         style = MaterialTheme.typography.titleMedium,
@@ -81,12 +85,12 @@ fun ScanningScreen(scan: ActiveScan, onCancel: () -> Unit) {
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Stat("Files", formatCount(files), Modifier.weight(1f))
-                        Stat("Folders", formatCount(folders), Modifier.weight(1f))
+                        Stat(stringResource(R.string.stat_files), formatCount(files), Modifier.weight(1f))
+                        Stat(stringResource(R.string.stat_folders), formatCount(folders), Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Stat("Size", formatSize(bytes), Modifier.weight(1f))
-                        Stat("Time", String.format(Locale.US, "%.1f s", elapsed / 1000.0), Modifier.weight(1f))
+                        Stat(stringResource(R.string.stat_size), formatSize(bytes), Modifier.weight(1f))
+                        Stat(stringResource(R.string.stat_time), String.format(Locale.US, "%.1f s", elapsed / 1000.0), Modifier.weight(1f))
                     }
                 }
                 Text(
@@ -100,7 +104,7 @@ fun ScanningScreen(scan: ActiveScan, onCancel: () -> Unit) {
                     onClick = onCancel,
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Cancel") }
+                ) { Text(stringResource(R.string.cancel)) }
             }
         }
     }

@@ -1,5 +1,9 @@
 package dev.diskvisualizer
 
+import dev.diskvisualizer.R
+
+import androidx.annotation.StringRes
+
 import android.app.Application
 import android.net.Uri
 import android.os.Environment
@@ -52,7 +56,12 @@ class ScanSession(val volume: Volume, val root: Node, val durationMs: Long, val 
 
 /** The panels beside the treemap. Files is not one: it opens as a sheet over the results. */
 enum class Tab { Tree, Types, Apps }
-enum class TreeSort { Size, Name, Files, Modified }
+enum class TreeSort(@StringRes val label: Int, @StringRes val menu: Int) {
+    Size(R.string.sort_size, R.string.sort_by_size),
+    Name(R.string.sort_name, R.string.sort_by_name),
+    Files(R.string.sort_files, R.string.sort_by_files),
+    Modified(R.string.sort_modified, R.string.sort_by_modified),
+}
 
 class DiskViewModel(app: Application) : AndroidViewModel(app) {
     val settings = Settings(app)
@@ -64,6 +73,10 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
     val files: FileAccess get() = shizuku.files ?: localFiles
     private val scanner get() = Scanner(files)
     private val editLock = Mutex()
+
+    /** A string in the language picked in Settings: this ViewModel outlives the activity that applies it. */
+    private fun str(@StringRes id: Int, vararg args: Any): String =
+        getApplication<Application>().withLanguage(settings.language).getString(id, *args)
     private var scanJob: Job? = null
 
     var volumes by mutableStateOf<List<Volume>>(emptyList())
@@ -181,7 +194,7 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     fun refreshVolumes() {
-        volumes = Volumes.list(getApplication())
+        volumes = Volumes.list(getApplication<Application>().withLanguage(settings.language))
         appStorageAccess = AppStorage.hasAccess(getApplication())
     }
 
@@ -330,14 +343,14 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
 
     fun delete(node: Node) {
         if (node.isVirtual) return
-        edit(node, "Deleting ${node.name}…") {
+        edit(node, str(R.string.msg_deleting, node.name)) {
             if (!files.delete(node.path)) {
                 val replacement = if (node.isDirectory) rescan(node) else null
                 spliceNode(node, replacement ?: node)
-                "Some items in ${node.name} could not be deleted"
+                str(R.string.msg_delete_partial, node.name)
             } else {
                 spliceNode(node, null)
-                "Deleted ${node.name}"
+                str(R.string.msg_deleted, node.name)
             }
         }
     }
@@ -348,9 +361,9 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
             session?.let { startScan(it.volume) }
             return
         }
-        edit(node, "Rescanning ${node.name}…") {
+        edit(node, str(R.string.msg_rescanning, node.name)) {
             spliceNode(node, if (files.modified(node.path) != null) rescan(node) else null)
-            "Rescanned ${node.name}"
+            str(R.string.msg_rescanned, node.name)
         }
     }
 
@@ -365,7 +378,7 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
             android.children.firstOrNull { it.isDirectory && it.name == name }?.unreadable == true
         }
         if (blocked.isEmpty()) return null
-        return "Shizuku couldn't read " + blocked.joinToString(" or ") { "Android/$it" } + " on this device"
+        return str(R.string.msg_shizuku_blocked, blocked.joinToString(str(R.string.list_or)) { "Android/$it" })
     }
 
     private fun edit(node: Node, label: String, work: () -> String) {
@@ -385,7 +398,7 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
                     treeVersion++
                     _messages.send(message)
                 } catch (e: Exception) {
-                    _messages.send("Failed: ${e.message ?: e.javaClass.simpleName}")
+                    _messages.send(str(R.string.msg_failed, e.message ?: e.javaClass.simpleName))
                 } finally {
                     busy = null
                 }
@@ -405,14 +418,17 @@ class DiskViewModel(app: Application) : AndroidViewModel(app) {
     fun exportCsv(uri: Uri) {
         val root = session?.root ?: return
         viewModelScope.launch {
-            busy = "Exporting…"
+            busy = str(R.string.msg_exporting)
             try {
                 val rows = withContext(Dispatchers.IO) {
                     getApplication<Application>().contentResolver.openOutputStream(uri)!!.bufferedWriter().use { writeCsv(root, it) }
                 }
-                _messages.send("Exported ${formatCount(rows)} items")
+                _messages.send(
+                    getApplication<Application>().withLanguage(settings.language).resources
+                        .getQuantityString(R.plurals.items_exported, rows, formatCount(rows)),
+                )
             } catch (e: Exception) {
-                _messages.send("Export failed: ${e.message ?: e.javaClass.simpleName}")
+                _messages.send(str(R.string.msg_export_failed, e.message ?: e.javaClass.simpleName))
             } finally {
                 busy = null
             }
