@@ -223,6 +223,9 @@
     <string name="report_problem_detail">Ouvrir un ticket sur GitHub</string>
     <string name="privacy">Confidentialité</string>
     <string name="privacy_body">Les analyses, statistiques et exports restent sur votre appareil. L\'appli ne se connecte à internet que lorsque vous recherchez des mises à jour, pour lire la liste des versions sur GitHub.</string>
+    <string name="section_legal">Mentions légales</string>
+    <string name="licenses">Licences open source</string>
+    <string name="licenses_detail">Bibliothèques utilisées par cette appli</string>
     <string name="updates">Mises à jour</string>
     <string name="updates_idle_newest">Chercher une version plus récente sur GitHub</string>
     <string name="updates_idle_stable">Chercher une version stable plus récente sur GitHub</string>

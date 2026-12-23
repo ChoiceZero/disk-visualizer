@@ -229,6 +229,9 @@
     <string name="report_problem_detail">Open an issue on GitHub</string>
     <string name="privacy">Privacy</string>
     <string name="privacy_body">Scans, statistics and exports stay on your device. The app goes online only when you check for updates, to read the release list from GitHub.</string>
+    <string name="section_legal">Legal</string>
+    <string name="licenses">Open source licenses</string>
+    <string name="licenses_detail">Libraries used by this app</string>
     <string name="updates">Updates</string>
     <string name="updates_idle_newest">Check GitHub for a newer version</string>
     <string name="updates_idle_stable">Check GitHub for a newer stable release</string>

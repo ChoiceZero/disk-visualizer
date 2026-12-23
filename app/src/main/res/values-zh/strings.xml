@@ -213,6 +213,9 @@
     <string name="report_problem_detail">在 GitHub 上提交 issue</string>
     <string name="privacy">隐私</string>
     <string name="privacy_body">扫描结果、统计数据和导出文件都保留在你的设备上。只有在检查更新时，应用才会联网，用来读取 GitHub 上的版本列表。</string>
+    <string name="section_legal">法律信息</string>
+    <string name="licenses">开源许可证</string>
+    <string name="licenses_detail">本应用使用的库</string>
     <string name="updates">更新</string>
     <string name="updates_idle_newest">在 GitHub 上查找更新的版本</string>
     <string name="updates_idle_stable">在 GitHub 上查找更新的稳定版</string>
