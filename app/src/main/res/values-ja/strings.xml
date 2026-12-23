@@ -213,6 +213,9 @@
     <string name="report_problem_detail">GitHub で issue を作成</string>
     <string name="privacy">プライバシー</string>
     <string name="privacy_body">スキャン結果、統計、エクスポートはすべて端末内に保存されます。アプリがオンラインになるのは更新を確認するときだけで、GitHub のリリース一覧を読み取ります。</string>
+    <string name="section_legal">法的情報</string>
+    <string name="licenses">オープンソース ライセンス</string>
+    <string name="licenses_detail">このアプリで使用しているライブラリ</string>
     <string name="updates">アップデート</string>
     <string name="updates_idle_newest">GitHub で新しいバージョンを確認します</string>
     <string name="updates_idle_stable">GitHub で新しい安定版を確認します</string>

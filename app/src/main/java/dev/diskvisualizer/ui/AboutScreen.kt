@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SystemUpdate
@@ -50,6 +51,10 @@ import androidx.compose.material3.toShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -76,6 +81,8 @@ fun AboutScreen(
     onBack: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
+    var licenses by rememberSaveable { mutableStateOf(false) }
+    if (licenses) LicensesDialog { licenses = false }
     val context = LocalContext.current
     val open = { url: String -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     Scaffold(
@@ -137,6 +144,15 @@ fun AboutScreen(
                     }
                 }
             }
+            SectionHeader(stringResource(R.string.section_legal))
+            SegmentedListItem(
+                onClick = { licenses = true },
+                shapes = ListItemDefaults.segmentedShapes(0, 1),
+                colors = groupColors(),
+                leadingContent = { Icon(Icons.Filled.Gavel, null) },
+                supportingContent = { Text(stringResource(R.string.licenses_detail)) },
+                modifier = Modifier.testTag("licenses"),
+            ) { Text(stringResource(R.string.licenses)) }
         }
     }
 }

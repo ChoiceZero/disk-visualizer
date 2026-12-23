@@ -228,6 +228,9 @@
     <string name="report_problem_detail">Создать issue на GitHub</string>
     <string name="privacy">Конфиденциальность</string>
     <string name="privacy_body">Результаты сканирования, статистика и экспорт остаются на вашем устройстве. Приложение выходит в сеть только при проверке обновлений, чтобы прочитать список выпусков на GitHub.</string>
+    <string name="section_legal">Правовая информация</string>
+    <string name="licenses">Лицензии открытого ПО</string>
+    <string name="licenses_detail">Библиотеки, используемые в приложении</string>
     <string name="updates">Обновления</string>
     <string name="updates_idle_newest">Искать на GitHub более новую версию</string>
     <string name="updates_idle_stable">Искать на GitHub более новый стабильный выпуск</string>

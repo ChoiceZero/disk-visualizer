@@ -218,6 +218,9 @@
     <string name="report_problem_detail">Ein Issue auf GitHub öffnen</string>
     <string name="privacy">Datenschutz</string>
     <string name="privacy_body">Scans, Statistiken und Exporte bleiben auf deinem Gerät. Die App geht nur online, wenn du nach Updates suchst, um die Release-Liste von GitHub zu lesen.</string>
+    <string name="section_legal">Rechtliches</string>
+    <string name="licenses">Open-Source-Lizenzen</string>
+    <string name="licenses_detail">In dieser App verwendete Bibliotheken</string>
     <string name="updates">Updates</string>
     <string name="updates_idle_newest">Auf GitHub nach einer neueren Version suchen</string>
     <string name="updates_idle_stable">Auf GitHub nach einer neueren stabilen Version suchen</string>
