@@ -36,6 +36,9 @@ android {
         }
     }
 
+    // Unit tests run on this build type. CI tests the release it builds, so it compiles only one.
+    testBuildType = providers.gradleProperty("testBuildType").getOrElse("debug")
+
     buildTypes {
         release {
             isMinifyEnabled = true

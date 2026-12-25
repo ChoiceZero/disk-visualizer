@@ -2,6 +2,7 @@ package dev.diskvisualizer.treemap
 
 import dev.diskvisualizer.model.Node
 import java.util.IdentityHashMap
+import java.util.stream.IntStream
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -145,34 +146,52 @@ object TreemapRenderer {
         LZ = z / len
     }
 
-    fun render(layout: TreemapLayout, background: Int, cushion: Boolean, colorOf: (Tile) -> Int): IntArray {
+    /**
+     * The pixels of [layout], row by row. They are drawn in [bands] of rows, one per processor core,
+     * so [colorOf] is called from several threads.
+     */
+    fun render(
+        layout: TreemapLayout,
+        background: Int,
+        cushion: Boolean,
+        bands: Int = Runtime.getRuntime().availableProcessors(),
+        colorOf: (Tile) -> Int,
+    ): IntArray {
         val w = layout.width
         val h = layout.height
         val px = IntArray(max(0, w * h)) { background }
         val top = layout.top ?: return px
-        draw(top, px, w, h, FloatArray(4), HEIGHT, cushion, colorOf)
+        IntStream.range(0, bands).parallel().forEach { i ->
+            draw(top, px, w, h * i / bands, h * (i + 1) / bands, FloatArray(4), HEIGHT, cushion, colorOf)
+        }
         return px
     }
 
+    /** Draws the part of [t] between the rows [from] and [to]. */
     private fun draw(
         t: Tile,
         px: IntArray,
         w: Int,
-        h: Int,
+        from: Int,
+        to: Int,
         surface: FloatArray,
         height: Float,
         cushion: Boolean,
         colorOf: (Tile) -> Int,
     ) {
-        val s = surface.copyOf()
         val b = t.box
+        val y0 = b.y.roundToInt()
+        val y1 = b.bottom.roundToInt()
+        // One more row on each side: a tile inside can round past its folder's edge.
+        if (y1 < from - 1 || y0 > to + 1) return
+        val s = surface.copyOf()
         if (cushion) {
             addRidge(b.x, b.right, height, s, 0)
             addRidge(b.y, b.bottom, height, s, 2)
         }
         val children = t.children
         if (children != null) {
-            for (c in children) draw(c, px, w, h, s, height * FACTOR, cushion, colorOf)
+            for (c in children) draw(c, px, w, from, to, s, height * FACTOR, cushion, colorOf)
             return
         }
         val color = colorOf(t)
@@ -181,13 +200,13 @@ object TreemapRenderer {
         val bl = color and 0xFF
         val x0 = b.x.roundToInt().coerceIn(0, w)
         val x1 = b.right.roundToInt().coerceIn(0, w)
-        val y0 = b.y.roundToInt().coerceIn(0, h)
-        val y1 = b.bottom.roundToInt().coerceIn(0, h)
-        if (x0 >= x1 || y0 >= y1) return
+        val top = y0.coerceIn(from, to)
+        val bottom = y1.coerceIn(from, to)
+        if (x0 >= x1 || top >= bottom) return
         if (!cushion) {
             val edge = shade(r, g, bl, 0.6f)
             val fill = 0xFF000000.toInt() or (r shl 16) or (g shl 8) or bl
-            for (y in y0 until y1) {
+            for (y in top until bottom) {
                 val row = y * w
                 for (x in x0 until x1) {
                     px[row + x] = if (x == x0 || y == y0) edge else fill
@@ -199,7 +218,7 @@ object TreemapRenderer {
         val s2x = s[1]
         val s1y = s[2]
         val s2y = s[3]
-        for (y in y0 until y1) {
+        for (y in top until bottom) {
             val ny = -(2f * s2y * (y + 0.5f) + s1y)
             val row = y * w
             for (x in x0 until x1) {

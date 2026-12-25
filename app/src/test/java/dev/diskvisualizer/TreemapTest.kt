@@ -3,6 +3,7 @@ package dev.diskvisualizer
 import dev.diskvisualizer.treemap.Tile
 import dev.diskvisualizer.treemap.TreemapLayout
 import dev.diskvisualizer.treemap.TreemapRenderer
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -65,6 +66,20 @@ class TreemapTest {
         assertTrue(flat.toSet().size <= 2)
         assertTrue(flat.all { it != 0 })
         assertNotEquals(cushion[0], cushion[100 * 50 + 100])
+    }
+
+    @Test
+    fun drawingInBandsGivesTheSamePixels() {
+        val files = (1..400).associate { "f$it.bin" to it * 37L % 1_000 + 1 }
+        val deep = tree(mapOf("a" to mapOf("b" to files, "c" to files), "d" to files, "e.iso" to 90_000L))
+        val layout = TreemapLayout.build(deep, 301, 203, 4f)
+        val color = { t: Tile -> t.box.hashCode() }
+        for (cushion in listOf(true, false)) {
+            val whole = TreemapRenderer.render(layout, 7, cushion, bands = 1, colorOf = color)
+            for (bands in listOf(2, 7, 203, 500)) {
+                assertArrayEquals("$bands bands", whole, TreemapRenderer.render(layout, 7, cushion, bands, color))
+            }
+        }
     }
 
     @Test
